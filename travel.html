@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>memee Travel - วางแผนทริป & จองตั๋ว</title>
+    <!-- ไอคอนเว็บและไอคอนหน้าจอมือถือ -->
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Firebase SDK (Compat) เชื่อมฐานข้อมูลเดียวกับ index.html -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', 'sans-serif'],
+                        display: ['"Fredoka"', '"Noto Sans Thai"', 'sans-serif'],
+                    },
+                    colors: {
+                        mint: { 100: '#E2F7F0', 200: '#BCEAD9', 300: '#91D8BE', 400: '#64C2A1' },
+                        choco: { 500: '#5C3A21', 600: '#4A2E1B', 700: '#3B2314' },
+                        milk: { 50: '#FFFDF9', 100: '#FFF8EE', 200: '#F8EFE0' },
+                        strawberry: { 100: '#FFE8EC', 200: '#FFD1DA', 400: '#FF9BAE' },
+                        caramel: { 100: '#FFF2DC', 200: '#FBE0B5', 400: '#EAB676' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #9ED6C1;
+            background-image: radial-gradient(#4A2E1B 2.2px, transparent 2.2px),
+                              radial-gradient(#4A2E1B 2.2px, transparent 2.2px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+            color: #3B2314;
+            min-height: 100vh;
+        }
+        .sticker-card {
+            background: #FFFDF9;
+            border: 3px solid #4A2E1B;
+            border-radius: 24px;
+            box-shadow: 0 6px 0 #4A2E1B;
+        }
+        .sticker-btn {
+            border: 2.5px solid #4A2E1B;
+            border-radius: 14px;
+            box-shadow: 0 3px 0 #4A2E1B;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .sticker-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #4A2E1B;
+        }
+        .sticker-input {
+            border: 2.5px solid #4A2E1B;
+            border-radius: 14px;
+            background: #FFFFFF;
+            outline: none;
+        }
+        .sticker-input:focus {
+            box-shadow: 0 0 0 3px #BCEAD9;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="p-3 sm:p-6 flex flex-col items-center justify-start">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl border-2 border-choco-600 bg-milk-50 shadow-[0_4px_0_#4A2E1B] text-sm font-bold text-choco-700 flex items-center gap-2 max-w-[92vw]">
+        <span id="toast-icon">✨</span>
+        <span id="toast-text">บันทึกเรียบร้อย</span>
+    </div>
+
+    <div class="w-full max-w-md space-y-4 pb-20">
+        <!-- Header -->
+        <header class="sticker-card px-4 py-3 flex items-center justify-between gap-2">
+            <a href="index.html" class="sticker-btn px-3 py-1.5 text-xs font-bold bg-milk-100 hover:bg-mint-100 shrink-0">
+                ← กลับหน้าหลัก
+            </a>
+            <div class="text-right min-w-0">
+                <div class="font-display font-bold text-lg text-choco-700 flex items-center justify-end gap-1.5 leading-tight">
+                    <span>✈️</span><span>memee Travel</span>
+                </div>
+                <div id="sync-status" class="text-[10px] font-bold text-choco-500 truncate">กำลังโหลดข้อมูล...</div>
+            </div>
+        </header>
+
+        <!-- Trip Name Banner -->
+        <section class="sticker-card p-3.5 bg-gradient-to-br from-mint-100 to-caramel-100 flex items-center gap-2">
+            <span class="text-2xl shrink-0">🗺️</span>
+            <input id="trip-name-input" type="text" placeholder="ตั้งชื่อทริป เช่น เที่ยวเชียงใหม่ 3 วัน 2 คืน"
+                onchange="updateTripMeta()"
+                class="sticker-input flex-1 px-3 py-1.5 text-sm font-bold text-choco-700 min-w-0">
+        </section>
+
+        <!-- Sub Navigation -->
+        <nav class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="switchTravelTab('itinerary')" id="tr-tab-itinerary"
+                class="sticker-btn py-2 text-xs font-bold bg-mint-300 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>🗓️</span><span>แพลนรายวัน</span>
+            </button>
+            <button type="button" onclick="switchTravelTab('budget')" id="tr-tab-budget"
+                class="sticker-btn py-2 text-xs font-bold bg-milk-50 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>💸</span><span>งบทริป/หาร</span>
+            </button>
+            <button type="button" onclick="switchTravelTab('packing')" id="tr-tab-packing"
+                class="sticker-btn py-2 text-xs font-bold bg-milk-50 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>🎒</span><span>เตรียมของ</span>
+            </button>
+        </nav>
+
+        <!-- ===== TAB 1: ITINERARY (Day 1, Day 2, Day 3...) ===== -->
+        <section id="tr-panel-itinerary" class="space-y-4">
+            <div class="sticker-card p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-choco-700">📅 เลือกวันเดินทาง</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="removeDay()" title="ลดวัน"
+                            class="sticker-btn w-8 h-8 rounded-full flex items-center justify-center text-base font-bold leading-none bg-strawberry-100 hover:bg-strawberry-200 text-choco-700">
+                            −
+                        </button>
+                        <button type="button" onclick="addDay()" title="เพิ่มวัน"
+                            class="sticker-btn w-8 h-8 rounded-full flex items-center justify-center text-base font-bold leading-none bg-mint-200 hover:bg-mint-300 text-choco-700">
+                            +
+                        </button>
+                    </div>
+                </div>
+                <div id="day-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <form onsubmit="addItineraryItem(event)" class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">➕ เพิ่มกิจกรรม (<span id="active-day-label">Day 1</span>)</h3>
+                <div class="space-y-2">
+                    <input id="it-type" type="hidden" value="เที่ยว">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" id="it-type-pills">
+                        <button type="button" onclick="selectItType('เที่ยว')" data-type="เที่ยว"
+                            class="it-type-btn sticker-btn py-1.5 px-2 text-[11px] font-bold bg-mint-200 text-choco-700 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span>เที่ยว</span>
+                        </button>
+                        <button type="button" onclick="selectItType('กิน')" data-type="กิน"
+                            class="it-type-btn sticker-btn py-1.5 px-2 text-[11px] font-bold bg-milk-50 hover:bg-strawberry-100 text-choco-700 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+                            <span>กิน/คาเฟ่</span>
+                        </button>
+                        <button type="button" onclick="selectItType('พัก')" data-type="พัก"
+                            class="it-type-btn sticker-btn py-1.5 px-2 text-[11px] font-bold bg-milk-50 hover:bg-caramel-100 text-choco-700 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+                            <span>ที่พัก</span>
+                        </button>
+                        <button type="button" onclick="selectItType('เดินทาง')" data-type="เดินทาง"
+                            class="it-type-btn sticker-btn py-1.5 px-2 text-[11px] font-bold bg-milk-50 hover:bg-mint-100 text-choco-700 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+                            <span>เดินทาง</span>
+                        </button>
+                    </div>
+                    <input id="it-time" type="time" required value="09:00" class="sticker-input w-full px-3 py-2 text-xs font-bold text-choco-700">
+                </div>
+                <input id="it-place" type="text" required placeholder="ชื่อสถานที่ เช่น ดอยสุเทพ, คาเฟ่..." class="sticker-input w-full px-3 py-2 text-sm">
+                <input id="it-note" type="text" placeholder="โน้ตสั้นๆ เช่น จองโต๊ะไว้แล้ว (ไม่บังคับ)" class="sticker-input w-full px-3 py-2 text-xs">
+                <button type="submit" class="sticker-btn w-full py-2 text-sm font-bold bg-mint-300 hover:bg-mint-400">
+                    เพิ่มลงแพลนวันนี้
+                </button>
+            </form>
+
+            <div class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">🧾 ตารางเวลา</h3>
+                <div id="itinerary-list" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ===== TAB 2: TRIP BUDGET & SPLIT ===== -->
+        <section id="tr-panel-budget" class="hidden space-y-4">
+            <div class="sticker-card p-4 bg-gradient-to-br from-strawberry-100 to-milk-50 space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold text-choco-500 mb-1">งบประมาณรวม (฿)</label>
+                        <input id="trip-budget-input" type="number" min="0" step="100" onchange="updateTripMeta()"
+                            class="sticker-input w-full px-2.5 py-1.5 text-sm font-bold text-choco-700">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-choco-500 mb-1">จำนวนคนหาร (คน)</label>
+                        <input id="trip-people-input" type="number" min="1" max="50" onchange="updateTripMeta()"
+                            class="sticker-input w-full px-2.5 py-1.5 text-sm font-bold text-choco-700">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="bg-white/80 border-2 border-choco-600 rounded-2xl p-2">
+                        <div class="text-[10px] font-bold text-choco-500">ใช้ไปแล้ว</div>
+                        <div id="budget-spent" class="text-base font-bold text-rose-600">฿0</div>
+                    </div>
+                    <div class="bg-white/80 border-2 border-choco-600 rounded-2xl p-2">
+                        <div class="text-[10px] font-bold text-choco-500">คงเหลือ</div>
+                        <div id="budget-left" class="text-base font-bold text-emerald-700">฿0</div>
+                    </div>
+                </div>
+                <div class="w-full h-3 rounded-full bg-white border-2 border-choco-600 overflow-hidden">
+                    <div id="budget-bar" class="h-full bg-mint-400 transition-all" style="width:0%"></div>
+                </div>
+                <div class="text-center text-xs font-bold text-choco-700 bg-caramel-100 border-2 border-choco-600 rounded-xl py-1.5">
+                    🤝 หารกัน <span id="split-people-label">1</span> คน ตกคนละ <span id="budget-per-person" class="text-rose-600">฿0</span>
+                </div>
+            </div>
+
+            <form onsubmit="addExpense(event)" class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">➕ จดค่าใช้จ่ายทริป</h3>
+                <input id="exp-title" type="text" required placeholder="เช่น ค่าที่พัก 2 คืน, ตั๋วเครื่องบิน" class="sticker-input w-full px-3 py-2 text-sm">
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="exp-amount" type="number" step="0.01" min="1" required placeholder="จำนวนเงิน (฿)" class="sticker-input px-3 py-2 text-sm">
+                    <select id="exp-cat" class="sticker-input px-2.5 py-2 text-xs font-bold text-choco-700">
+                        <option value="ที่พัก">🏨 ค่าที่พัก</option>
+                        <option value="เดินทาง">🚗 ค่าเดินทาง</option>
+                        <option value="กิน">🍜 ค่ากิน</option>
+                        <option value="ตั๋ว/ทัวร์">🎟️ ตั๋ว/กิจกรรม</option>
+                        <option value="ช้อปปิ้ง">🛍️ ช้อปปิ้ง</option>
+                    </select>
+                </div>
+                <button type="submit" class="sticker-btn w-full py-2 text-sm font-bold bg-strawberry-200 hover:bg-strawberry-400">
+                    บันทึกรายจ่าย
+                </button>
+            </form>
+
+            <div class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">📋 รายการค่าใช้จ่าย</h3>
+                <div id="expense-list" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ===== TAB 3: PACKING LIST ===== -->
+        <section id="tr-panel-packing" class="hidden space-y-4">
+            <form onsubmit="addPackingItem(event)" class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">🎒 เพิ่มของที่ต้องเตรียม</h3>
+                <div class="flex gap-2">
+                    <input id="pack-title" type="text" required placeholder="เช่น กล้อง, ร่ม, บัตรประชาชน" class="sticker-input flex-1 px-3 py-2 text-sm min-w-0">
+                    <button type="submit" class="sticker-btn px-4 py-2 text-sm font-bold bg-caramel-200 hover:bg-caramel-400 shrink-0">
+                        เพิ่ม
+                    </button>
+                </div>
+            </form>
+
+            <div class="sticker-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-choco-700">✅ เช็กลิสต์กันลืม</h3>
+                    <span id="pack-progress" class="text-[11px] font-bold text-choco-500">0 / 0</span>
+                </div>
+                <div id="packing-list" class="space-y-2"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ==================== FIREBASE SETUP ====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCbENl5pgJqtqb0sBlvUl-oCfqBskM7zzk",
+            authDomain: "memee-life.firebaseapp.com",
+            projectId: "memee-life",
+            storageBucket: "memee-life.firebasestorage.app",
+            messagingSenderId: "570021078989",
+            appId: "1:570021078989:web:7fc0f28c4e0ff369ee0684",
+            measurementId: "G-9L90HTYMCP"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const SESSION_KEY = 'memee_current_user_v1';
+        let currentUser = localStorage.getItem(SESSION_KEY);
+        let activeDay = 1;
+
+        function uid() {
+            return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        }
+
+        function formatBaht(num) {
+            return '฿' + Number(num || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function defaultTravelData() {
+            return {
+                tripName: 'ทริปเชียงใหม่ 3 วัน 2 คืน',
+                budget: 5000,
+                people: 2,
+                daysCount: 3,
+                itinerary: [
+                    { id: uid(), day: 1, time: '09:00', type: 'เดินทาง', place: 'ออกเดินทางสู่สนามบิน', note: 'เผื่อเวลาเช็กอิน 2 ชม.' },
+                    { id: uid(), day: 1, time: '14:00', type: 'พัก', place: 'เช็กอินที่พัก', note: 'ฝากกระเป๋าแล้วไปเที่ยวต่อ' },
+                    { id: uid(), day: 2, time: '10:00', type: 'กิน', place: 'แวะคาเฟ่ดังประจำย่าน', note: '' }
+                ],
+                expenses: [
+                    { id: uid(), title: 'ค่าที่พัก 2 คืน', amount: 2400, cat: 'ที่พัก' },
+                    { id: uid(), title: 'ค่าน้ำมัน / รถเช่า', amount: 900, cat: 'เดินทาง' }
+                ],
+                packing: [
+                    { id: uid(), title: 'พาวเวอร์แบงก์', done: false },
+                    { id: uid(), title: 'สายชาร์จมือถือ', done: false },
+                    { id: uid(), title: 'ชุดนอน', done: false },
+                    { id: uid(), title: 'ยาประจำตัว', done: false },
+                    { id: uid(), title: 'บัตรประชาชน', done: false }
+                ]
+            };
+        }
+
+        let travel = defaultTravelData();
+        let toastTimer = null;
+
+        function showToast(text, icon = '✨') {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = text;
+            document.getElementById('toast-icon').textContent = icon;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+        }
+
+        function getLocalTravelKey() {
+            return currentUser ? `memee_travel_v1_${currentUser}` : 'memee_travel_v1_guest';
+        }
+
+        function saveTravel() {
+            localStorage.setItem(getLocalTravelKey(), JSON.stringify(travel));
+            if (currentUser && currentUser !== '__demo__') {
+                // Save inside users/{username} -> state.travel on Firebase
+                db.collection('users').doc(currentUser).set({
+                    state: { travel: travel },
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true }).then(() => {
+                    document.getElementById('sync-status').textContent = `ซิงก์ Firebase แล้ว (${currentUser})`;
+                }).catch(err => {
+                    console.error('Firebase travel save error:', err);
+                    document.getElementById('sync-status').textContent = 'บันทึกในเครื่องแล้ว';
+                });
+            }
+        }
+
+        function switchTravelTab(tab) {
+            ['itinerary', 'budget', 'packing'].forEach(t => {
+                document.getElementById(`tr-panel-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tr-tab-${t}`);
+                btn.classList.toggle('bg-mint-300', t === tab);
+                btn.classList.toggle('bg-milk-50', t !== tab);
+            });
+        }
+
+        function updateTripMeta() {
+            travel.tripName = document.getElementById('trip-name-input').value.trim() || 'ทริปของฉัน';
+            travel.budget = Math.max(0, parseFloat(document.getElementById('trip-budget-input').value || '0'));
+            travel.people = Math.max(1, parseInt(document.getElementById('trip-people-input').value || '1', 10));
+            saveTravel();
+            renderBudget();
+        }
+
+        // ==================== ITINERARY ====================
+        function selectDay(day) {
+            activeDay = day;
+            renderItinerary();
+        }
+
+        function addDay() {
+            travel.daysCount = (travel.daysCount || 3) + 1;
+            activeDay = travel.daysCount;
+            saveTravel();
+            renderItinerary();
+            showToast(`เพิ่ม Day ${activeDay} แล้ว!`, '📅');
+        }
+
+        function removeDay() {
+            const currentCount = Math.max(1, travel.daysCount || 3);
+            if (currentCount <= 1) {
+                showToast('ต้องมีอย่างน้อย 1 วันนะ', '⚠️');
+                return;
+            }
+            const removedDay = currentCount;
+            travel.daysCount = currentCount - 1;
+            // Remove itinerary items belonging to the removed day
+            travel.itinerary = travel.itinerary.filter(item => item.day <= travel.daysCount);
+            if (activeDay > travel.daysCount) activeDay = travel.daysCount;
+            saveTravel();
+            renderItinerary();
+            showToast(`ลบ Day ${removedDay} แล้ว`, '🗑️');
+        }
+
+        function selectItType(type) {
+            document.getElementById('it-type').value = type;
+            document.querySelectorAll('.it-type-btn').forEach(btn => {
+                const isAct = btn.dataset.type === type;
+                btn.classList.toggle('bg-mint-200', isAct);
+                btn.classList.toggle('bg-milk-50', !isAct);
+            });
+        }
+
+        function addItineraryItem(e) {
+            e.preventDefault();
+            const time = document.getElementById('it-time').value || '09:00';
+            const type = document.getElementById('it-type').value;
+            const place = document.getElementById('it-place').value.trim();
+            const note = document.getElementById('it-note').value.trim();
+            if (!place) return;
+            travel.itinerary.push({ id: uid(), day: activeDay, time, type, place, note });
+            travel.itinerary.sort((a, b) => (a.day - b.day) || a.time.localeCompare(b.time));
+            saveTravel();
+            e.target.reset();
+            document.getElementById('it-time').value = '09:00';
+            renderItinerary();
+            showToast('เพิ่มกิจกรรมแล้ว!', '📍');
+        }
+
+        function deleteItineraryItem(id) {
+            travel.itinerary = travel.itinerary.filter(x => x.id !== id);
+            saveTravel();
+            renderItinerary();
+        }
+
+        function renderItinerary() {
+            const daysCount = Math.max(1, travel.daysCount || 3);
+            if (activeDay > daysCount) activeDay = daysCount;
+            document.getElementById('active-day-label').textContent = `Day ${activeDay}`;
+
+            // Render Day 1, Day 2, Day 3... pills
+            const dayPillsEl = document.getElementById('day-pills');
+            let pillsHtml = '';
+            for (let d = 1; d <= daysCount; d++) {
+                const isAct = d === activeDay;
+                const count = travel.itinerary.filter(x => x.day === d).length;
+                pillsHtml += `
+                    <button type="button" onclick="selectDay(${d})"
+                        class="sticker-btn px-3.5 py-1.5 text-xs font-bold shrink-0 flex items-center gap-1.5 ${isAct ? 'bg-mint-300 text-choco-700' : 'bg-milk-50 hover:bg-caramel-100 text-choco-600'}">
+                        <span>Day ${d}</span>
+                        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-white/80 border border-choco-600 text-[10px] leading-none">${count}</span>` : ''}
+                    </button>
+                `;
+            }
+            dayPillsEl.innerHTML = pillsHtml;
+
+            const typeIcon = {
+                'เที่ยว': '<svg class="w-3.5 h-3.5 text-rose-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+                'กิน': '<svg class="w-3.5 h-3.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
+                'พัก': '<svg class="w-3.5 h-3.5 text-indigo-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>',
+                'เดินทาง': '<svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>'
+            };
+            const items = travel.itinerary.filter(x => x.day === activeDay).sort((a, b) => a.time.localeCompare(b.time));
+            const list = document.getElementById('itinerary-list');
+            if (!items.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-5">ยังไม่มีแพลนใน Day ${activeDay} เพิ่มด้านบนได้เลย ✨</div>`;
+                return;
+            }
+            list.innerHTML = items.map(item => `
+                <div class="flex items-start justify-between gap-2 p-3 rounded-2xl border-2 border-choco-600 bg-milk-50">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-bold text-choco-500 flex items-center gap-1">
+                            <span>${item.time} น.</span>
+                            <span>·</span>
+                            ${typeIcon[item.type] || typeIcon['เที่ยว']}
+                            <span>${escapeHtml(item.type)}</span>
+                        </div>
+                        <div class="text-sm font-bold text-choco-700">${escapeHtml(item.place)}</div>
+                        ${item.note ? `<div class="text-[11px] text-choco-500 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
+                    </div>
+                    <button type="button" onclick="deleteItineraryItem('${item.id}')" class="sticker-btn px-2 py-1 text-xs bg-strawberry-100 hover:bg-strawberry-200 shrink-0">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        // ==================== BUDGET ====================
+        function addExpense(e) {
+            e.preventDefault();
+            const title = document.getElementById('exp-title').value.trim();
+            const amount = parseFloat(document.getElementById('exp-amount').value);
+            const cat = document.getElementById('exp-cat').value;
+            if (!title || isNaN(amount) || amount <= 0) return;
+            travel.expenses.unshift({ id: uid(), title, amount, cat });
+            saveTravel();
+            e.target.reset();
+            renderBudget();
+            showToast('บันทึกค่าใช้จ่ายทริปแล้ว!', '💸');
+        }
+
+        function deleteExpense(id) {
+            travel.expenses = travel.expenses.filter(x => x.id !== id);
+            saveTravel();
+            renderBudget();
+        }
+
+        function renderBudget() {
+            const budget = Number(travel.budget || 0);
+            const people = Math.max(1, Number(travel.people || 1));
+            const spent = travel.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+            const left = budget - spent;
+            const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+
+            document.getElementById('trip-budget-input').value = budget;
+            document.getElementById('trip-people-input').value = people;
+            document.getElementById('budget-spent').textContent = formatBaht(spent);
+            const leftEl = document.getElementById('budget-left');
+            leftEl.textContent = formatBaht(left);
+            leftEl.className = `text-base font-bold ${left < 0 ? 'text-rose-600' : 'text-emerald-700'}`;
+
+            const bar = document.getElementById('budget-bar');
+            bar.style.width = `${pct}%`;
+            bar.className = `h-full transition-all ${pct >= 90 ? 'bg-rose-400' : pct >= 70 ? 'bg-caramel-400' : 'bg-mint-400'}`;
+
+            document.getElementById('split-people-label').textContent = people;
+            document.getElementById('budget-per-person').textContent = formatBaht(spent / people);
+
+            const catEmoji = { 'ที่พัก': '🏨', 'เดินทาง': '🚗', 'กิน': '🍜', 'ตั๋ว/ทัวร์': '🎟️', 'ช้อปปิ้ง': '🛍️' };
+            const list = document.getElementById('expense-list');
+            if (!travel.expenses.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-5">ยังไม่มีรายการค่าใช้จ่ายทริป</div>`;
+                return;
+            }
+            list.innerHTML = travel.expenses.map(ex => `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl border-2 border-choco-600 bg-milk-50">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-choco-700 truncate">${escapeHtml(ex.title)}</div>
+                        <div class="text-[11px] text-choco-500">${catEmoji[ex.cat] || '💸'} ${escapeHtml(ex.cat)}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-sm font-bold text-rose-600">${formatBaht(ex.amount)}</span>
+                        <button type="button" onclick="deleteExpense('${ex.id}')" class="sticker-btn px-2 py-1 text-xs bg-strawberry-100 hover:bg-strawberry-200">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ==================== PACKING LIST ====================
+        function addPackingItem(e) {
+            e.preventDefault();
+            const title = document.getElementById('pack-title').value.trim();
+            if (!title) return;
+            travel.packing.push({ id: uid(), title, done: false });
+            saveTravel();
+            e.target.reset();
+            renderPacking();
+            showToast('เพิ่มเข้าเช็กลิสต์แล้ว!', '🎒');
+        }
+
+        function togglePacking(id) {
+            const p = travel.packing.find(x => x.id === id);
+            if (!p) return;
+            p.done = !p.done;
+            saveTravel();
+            renderPacking();
+        }
+
+        function deletePacking(id) {
+            travel.packing = travel.packing.filter(x => x.id !== id);
+            saveTravel();
+            renderPacking();
+        }
+
+        function renderPacking() {
+            const doneCount = travel.packing.filter(x => x.done).length;
+            document.getElementById('pack-progress').textContent = `${doneCount} / ${travel.packing.length}`;
+            const list = document.getElementById('packing-list');
+            if (!travel.packing.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-5">ยังไม่มีของในลิสต์ เพิ่มด้านบนได้เลย 🎒</div>`;
+                return;
+            }
+            list.innerHTML = travel.packing.map(p => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border-2 border-choco-600 ${p.done ? 'bg-mint-100/70 opacity-80' : 'bg-milk-50'}">
+                    <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                        <input type="checkbox" ${p.done ? 'checked' : ''} onchange="togglePacking('${p.id}')" class="w-4 h-4 accent-[#4A2E1B] shrink-0">
+                        <span class="text-sm font-bold text-choco-700 truncate ${p.done ? 'line-through' : ''}">${escapeHtml(p.title)}</span>
+                    </label>
+                    <button type="button" onclick="deletePacking('${p.id}')" class="text-xs px-1.5 py-0.5 rounded-lg hover:bg-strawberry-100 shrink-0">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        function renderAll() {
+            document.getElementById('trip-name-input').value = travel.tripName || '';
+            renderItinerary();
+            renderBudget();
+            renderPacking();
+        }
+
+        // Load from localStorage first, then sync from Firebase Firestore
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const cached = localStorage.getItem(getLocalTravelKey());
+                if (cached) travel = JSON.parse(cached);
+            } catch {}
+            renderAll();
+
+            if (!currentUser || currentUser === '__demo__') {
+                document.getElementById('sync-status').textContent = 'โหมดตัวอย่าง (เก็บในเครื่อง)';
+                return;
+            }
+            try {
+                const docSnap = await db.collection('users').doc(currentUser).get();
+                if (docSnap.exists && docSnap.data().state && docSnap.data().state.travel) {
+                    travel = docSnap.data().state.travel;
+                    localStorage.setItem(getLocalTravelKey(), JSON.stringify(travel));
+                    renderAll();
+                }
+                document.getElementById('sync-status').textContent = `ซิงก์ Firebase แล้ว (${currentUser})`;
+            } catch (err) {
+                console.error('Firebase load error:', err);
+                document.getElementById('sync-status').textContent = 'ออฟไลน์ (เก็บในเครื่อง)';
+            }
+        });
+    </script>
+</body>
+</html>

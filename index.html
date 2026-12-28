@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>memee - แอปสามัญประจำบ้าน</title>
+    <!-- ไอคอนเว็บและไอคอนหน้าจอมือถือ -->
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', 'sans-serif'],
+                        display: ['"Fredoka"', '"Noto Sans Thai"', 'sans-serif'],
+                    },
+                    colors: {
+                        mint: {
+                            100: '#E2F7F0',
+                            200: '#BCEAD9',
+                            300: '#91D8BE',
+                            400: '#64C2A1',
+                        },
+                        choco: {
+                            500: '#5C3A21',
+                            600: '#4A2E1B',
+                            700: '#3B2314',
+                        },
+                        milk: {
+                            50: '#FFFDF9',
+                            100: '#FFF8EE',
+                            200: '#F8EFE0',
+                        },
+                        strawberry: {
+                            100: '#FFE8EC',
+                            200: '#FFD1DA',
+                            400: '#FF9BAE',
+                        },
+                        caramel: {
+                            100: '#FFF2DC',
+                            200: '#FBE0B5',
+                            400: '#EAB676',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #9ED6C1;
+            background-image: radial-gradient(#4A2E1B 2.2px, transparent 2.2px),
+                              radial-gradient(#4A2E1B 2.2px, transparent 2.2px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+            color: #3B2314;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .sticker-card {
+            background: #FFFDF9;
+            border: 3px solid #4A2E1B;
+            border-radius: 24px;
+            box-shadow: 0 6px 0 #4A2E1B;
+        }
+        .sticker-card-sm {
+            border: 2.5px solid #4A2E1B;
+            border-radius: 18px;
+            box-shadow: 0 4px 0 #4A2E1B;
+        }
+        .sticker-btn {
+            border: 2.5px solid #4A2E1B;
+            border-radius: 14px;
+            box-shadow: 0 3px 0 #4A2E1B;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .sticker-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #4A2E1B;
+        }
+        .sticker-input {
+            border: 2.5px solid #4A2E1B;
+            border-radius: 14px;
+            background: #FFFFFF;
+            outline: none;
+        }
+        .sticker-input:focus {
+            box-shadow: 0 0 0 3px #BCEAD9;
+        }
+        .feature-pill {
+            border: 2px solid #4A2E1B;
+            border-radius: 16px;
+            box-shadow: 0 3px 0 #4A2E1B;
+            transition: transform 0.15s ease;
+        }
+        .feature-pill:hover {
+            transform: translateY(-2px);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0.9; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            z-index: 60;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-6 flex flex-col items-center justify-start">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl border-2 border-choco-600 bg-milk-50 shadow-[0_4px_0_#4A2E1B] text-sm font-bold text-choco-700 flex items-center gap-2 max-w-[92vw]">
+        <span id="toast-icon">✨</span>
+        <span id="toast-text">บันทึกเรียบร้อย</span>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="modal-overlay" class="fixed inset-0 bg-choco-700/40 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4">
+        <div class="sticker-card w-full max-w-xs p-5 text-center space-y-4">
+            <div class="text-3xl" id="modal-icon">🤔</div>
+            <h3 class="text-base font-bold text-choco-700" id="modal-title">ยืนยันการทำรายการ</h3>
+            <p class="text-sm text-choco-500" id="modal-desc">คุณแน่ใจหรือไม่?</p>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeModal()" class="sticker-btn flex-1 py-2 text-sm font-bold bg-milk-100 hover:bg-milk-200">ยกเลิก</button>
+                <button type="button" id="modal-confirm-btn" class="sticker-btn flex-1 py-2 text-sm font-bold bg-strawberry-200 hover:bg-strawberry-400">ตกลง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Day Queue Popup Modal -->
+    <div id="day-queue-modal" onclick="if(event.target === this) closeDayQueueModal()" class="fixed inset-0 bg-choco-700/40 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4">
+        <div class="sticker-card w-full max-w-xs p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-choco-700" id="day-queue-title">📅 รายการวันที่</h3>
+                <button type="button" onclick="closeDayQueueModal()" class="w-7 h-7 rounded-full border-2 border-choco-600 bg-milk-100 hover:bg-strawberry-100 text-xs font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div id="day-queue-content" class="space-y-2 max-h-60 overflow-y-auto no-scrollbar"></div>
+            <button type="button" onclick="closeDayQueueModal()" class="sticker-btn w-full py-2 text-xs font-bold bg-mint-200 hover:bg-mint-300">ปิด</button>
+        </div>
+    </div>
+
+    <!-- Slip View Modal -->
+    <div id="slip-view-modal" onclick="if(event.target === this) closeSlipModal()" class="fixed inset-0 bg-choco-700/50 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+        <div class="sticker-card w-full max-w-xs p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-choco-700" id="slip-modal-title">🧾 รูปสลิปที่แนบไว้</h3>
+                <button type="button" onclick="closeSlipModal()" class="w-7 h-7 rounded-full border-2 border-choco-600 bg-milk-100 hover:bg-strawberry-100 text-xs font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div class="rounded-2xl border-2 border-choco-600 bg-milk-100 overflow-hidden flex items-center justify-center max-h-[65vh]">
+                <img id="slip-modal-img" src="" alt="สลิปโอนเงิน" class="w-full h-auto max-h-[65vh] object-contain">
+            </div>
+            <button type="button" onclick="closeSlipModal()" class="sticker-btn w-full py-2 text-xs font-bold bg-mint-200 hover:bg-mint-300">ปิด</button>
+        </div>
+    </div>
+
+    <!-- Profile Edit Modal -->
+    <div id="profile-modal" onclick="if(event.target === this) closeProfileModal()" class="fixed inset-0 bg-choco-700/40 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4">
+        <form onsubmit="saveProfile(event)" class="sticker-card w-full max-w-xs p-5 space-y-3.5 relative">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-choco-700">🎀 แก้ไขข้อมูลส่วนตัว</h3>
+                <button type="button" onclick="closeProfileModal()" class="w-7 h-7 rounded-full border-2 border-choco-600 bg-milk-100 hover:bg-strawberry-100 text-xs font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- Avatar Picker -->
+            <div class="flex flex-col items-center gap-2">
+                <div id="profile-preview-avatar" class="w-20 h-20 rounded-full bg-mint-100 border-[3px] border-choco-600 shadow-[0_4px_0_#4A2E1B] flex items-center justify-center text-4xl overflow-hidden">
+                    🏡
+                </div>
+                <div class="flex gap-2">
+                    <label class="sticker-btn px-3 py-1 text-[11px] font-bold bg-mint-200 hover:bg-mint-300 cursor-pointer">
+                        📷 เลือกรูปจากเครื่อง
+                        <input id="profile-avatar-input" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)">
+                    </label>
+                    <button type="button" onclick="clearProfileAvatar()" class="sticker-btn px-2.5 py-1 text-[11px] font-bold bg-milk-100 hover:bg-caramel-100">
+                        ใช้ไอคอนเดิม
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 text-left">
+                <div>
+                    <label class="block text-[11px] font-bold text-choco-500 mb-1">ชื่อผู้ใช้งาน (ใช้เข้าสู่ระบบ · แก้ไขไม่ได้)</label>
+                    <input id="profile-username-readonly" type="text" readonly class="sticker-input w-full px-3 py-1.5 text-xs bg-milk-200/70 text-choco-500 cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-choco-600 mb-1">ชื่อเล่น (แสดงในแอป)</label>
+                    <input id="profile-nickname" type="text" required placeholder="เช่น มีมี่, น้องมิ้นท์" class="sticker-input w-full px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-choco-600 mb-1">วันเกิด 🎂 (เผื่อกิจกรรมแฮปในอนาคต)</label>
+                    <input id="profile-birthday" type="date" class="sticker-input w-full px-3 py-2 text-sm">
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closeProfileModal()" class="sticker-btn flex-1 py-2 text-xs font-bold bg-milk-100 hover:bg-milk-200">ยกเลิก</button>
+                <button type="submit" class="sticker-btn flex-1 py-2 text-xs font-bold bg-mint-300 hover:bg-mint-400">บันทึกโปรไฟล์</button>
+            </div>
+
+            <!-- Backup & Export Section -->
+            <div class="pt-3 border-t-2 border-dashed border-choco-600/20 space-y-2 text-left">
+                <div class="text-[11px] font-bold text-choco-600">💾 สำรอง / ส่งออกข้อมูล</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="exportCSV()" class="sticker-btn py-1.5 text-[11px] font-bold bg-caramel-100 hover:bg-caramel-200">
+                        📊 CSV (Excel)
+                    </button>
+                    <button type="button" onclick="exportJSON()" class="sticker-btn py-1.5 text-[11px] font-bold bg-mint-100 hover:bg-mint-200">
+                        📥 โหลด .json
+                    </button>
+                </div>
+                <label class="sticker-btn w-full py-1.5 text-[11px] font-bold bg-milk-100 hover:bg-strawberry-100 flex items-center justify-center cursor-pointer">
+                    📤 นำเข้าไฟล์สำรอง (.json)
+                    <input type="file" accept="application/json,.json" class="hidden" onchange="importJSON(event)">
+                </label>
+            </div>
+        </form>
+    </div>
+
+    <!-- Birthday Celebration Modal -->
+    <div id="birthday-modal" onclick="if(event.target === this) closeBirthdayModal()" class="fixed inset-0 bg-choco-700/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+        <div class="sticker-card w-full max-w-xs p-6 text-center space-y-3 bg-gradient-to-b from-strawberry-100 via-milk-50 to-caramel-100">
+            <div class="text-5xl animate-bounce">🎂</div>
+            <h3 class="font-display text-xl font-bold text-choco-700">สุขสันต์วันเกิดนะ!</h3>
+            <p class="text-sm font-bold text-choco-600">
+                ขอให้ปีนี้เป็นปีที่ดีที่สุดของ <span id="bday-modal-name" class="text-rose-600"></span> นะครับ เงินทองไหลมาเทมา สมหวังทุก Wishlist เลย! 🎉✨
+            </p>
+            <button type="button" onclick="closeBirthdayModal()" class="sticker-btn w-full py-2.5 text-sm font-bold bg-mint-300 hover:bg-mint-400">
+                ขอบคุณน้า 💕
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== LANDING / AUTH VIEW ==================== -->
+    <div id="view-landing" class="w-full max-w-sm my-auto py-4">
+        <div class="sticker-card p-5 sm:p-6 space-y-4 text-center">
+            <!-- Logo -->
+            <div class="flex flex-col items-center gap-1.5">
+                <div class="w-14 h-14 rounded-full bg-mint-100 border-[3px] border-choco-600 shadow-[0_4px_0_#4A2E1B] flex items-center justify-center text-3xl">
+                    🏡
+                </div>
+                <h1 class="font-display text-3xl font-bold tracking-tight text-choco-700">memee</h1>
+                <span class="inline-block px-3 py-0.5 rounded-full bg-caramel-100 border-2 border-choco-600 text-xs font-bold text-choco-700">
+                    แอปสามัญประจำบ้าน · ครบจบในที่เดียว
+                </span>
+            </div>
+            <!-- Compact Cute Feature Cards -->
+            <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                <div class="feature-pill bg-gradient-to-b from-mint-100 to-mint-200/70 p-2.5 flex flex-col items-center gap-1">
+                    <div class="w-9 h-9 rounded-full bg-white border-2 border-choco-600 flex items-center justify-center text-lg shadow-sm">
+                        💰
+                    </div>
+                    <div class="text-[11px] font-bold text-choco-700 leading-tight">การเงิน</div>
+                    <div class="text-[9.5px] text-choco-500 leading-tight">จดรายจ่าย<br>เฉลี่ยของใช้</div>
+                </div>
+                <div class="feature-pill bg-gradient-to-b from-strawberry-100 to-strawberry-200/70 p-2.5 flex flex-col items-center gap-1">
+                    <div class="w-9 h-9 rounded-full bg-white border-2 border-choco-600 flex items-center justify-center text-lg shadow-sm">
+                        ✨
+                    </div>
+                    <div class="text-[11px] font-bold text-choco-700 leading-tight">Wishlist</div>
+                    <div class="text-[9.5px] text-choco-500 leading-tight">กระปุกออม<br>ของที่อยากได้</div>
+                </div>
+                <div class="feature-pill bg-gradient-to-b from-caramel-100 to-caramel-200/70 p-2.5 flex flex-col items-center gap-1">
+                    <div class="w-9 h-9 rounded-full bg-white border-2 border-choco-600 flex items-center justify-center text-lg shadow-sm">
+                        🗓️
+                    </div>
+                    <div class="text-[11px] font-bold text-choco-700 leading-tight">ลงคิว</div>
+                    <div class="text-[9.5px] text-choco-500 leading-tight">นัดหมาย<br>เช็กปฏิทิน</div>
+                </div>
+            </div>
+
+            <!-- Auth Form -->
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-2.5 text-left pt-1">
+                <div id="auth-title" class="text-center text-sm font-bold text-choco-700 pb-0.5">
+                    เข้าสู่ระบบ memee
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-choco-600 mb-1">ชื่อผู้ใช้</label>
+                    <input id="auth-username" type="text" required placeholder="เช่น memee หรือชื่อเล่นของคุณ"
+                        class="sticker-input w-full px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-choco-600 mb-1">รหัสผ่าน</label>
+                    <input id="auth-password" type="password" required placeholder="กรอกรหัสผ่าน"
+                        class="sticker-input w-full px-3 py-2 text-sm">
+                </div>
+                <button id="auth-submit-btn" type="submit"
+                    class="sticker-btn w-full py-2.5 text-sm font-bold bg-mint-300 hover:bg-mint-400 text-choco-700 mt-1">
+                    เข้าสู่ระบบ
+                </button>
+            </form>
+
+            <!-- Toggle Login / Register -->
+            <div class="text-xs text-choco-500 flex items-center justify-center gap-1">
+                <span id="auth-toggle-text">ยังไม่มีบัญชีใช่มั้ย?</span>
+                <button type="button" onclick="toggleAuthMode()" id="auth-toggle-btn"
+                    class="font-bold text-choco-700 underline decoration-2 decoration-mint-400 hover:text-choco-500">
+                    สมัครสมาชิก
+                </button>
+            </div>
+
+            <div class="pt-1 border-t-2 border-dashed border-choco-600/20">
+                <button type="button" onclick="enterDemoMode()"
+                    class="sticker-btn w-full py-2 text-xs font-bold bg-milk-100 hover:bg-caramel-100 text-choco-700">
+                    🎮 ลองเล่นโหมดตัวอย่าง (มีข้อมูลให้ดู)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP VIEW ==================== -->
+    <div id="view-app" class="hidden w-full max-w-md space-y-4 pb-24">
+        <!-- Top Header -->
+        <header class="sticker-card px-4 py-3 flex items-center justify-between gap-2">
+            <button type="button" onclick="openProfileModal()" class="flex items-center gap-2.5 text-left group min-w-0" title="แตะเพื่อแก้ไขข้อมูลส่วนตัว">
+                <div id="header-avatar" class="w-11 h-11 rounded-full bg-mint-100 border-2 border-choco-600 flex items-center justify-center text-xl overflow-hidden shrink-0 group-hover:scale-105 transition">
+                    🏡
+                </div>
+                <div class="min-w-0">
+                    <div class="font-display font-bold text-lg leading-tight text-choco-700 flex items-center gap-1.5">
+                        <span>memee</span>
+                        <span class="text-[10px] font-sans font-bold px-1.5 py-0.5 rounded-full bg-caramel-100 border border-choco-600 text-choco-700">โปรไฟล์</span>
+                    </div>
+                    <div class="text-xs text-choco-500 font-medium truncate">
+                        สวัสดี, <span id="user-display-name" class="font-bold text-choco-700"></span> <span id="user-bday-badge">👋</span>
+                    </div>
+                </div>
+            </button>
+            <button type="button" onclick="logout()" class="sticker-btn px-3 py-1.5 text-xs font-bold bg-strawberry-100 hover:bg-strawberry-200 shrink-0">
+                ออกจากระบบ
+            </button>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="grid grid-cols-5 gap-1.5">
+            <button type="button" onclick="switchTab('home')" id="tab-home" class="sticker-btn py-2 text-[11px] font-bold bg-mint-300 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>🏠</span><span>หน้าแรก</span>
+            </button>
+            <button type="button" onclick="switchTab('finance')" id="tab-finance" class="sticker-btn py-2 text-[11px] font-bold bg-milk-50 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>💰</span><span>การเงิน</span>
+            </button>
+            <button type="button" onclick="switchTab('wishlist')" id="tab-wishlist" class="sticker-btn py-2 text-[11px] font-bold bg-milk-50 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>✨</span><span>Wishlist</span>
+            </button>
+            <button type="button" onclick="switchTab('queue')" id="tab-queue" class="sticker-btn py-2 text-[11px] font-bold bg-milk-50 text-choco-700 flex flex-col items-center gap-0.5">
+                <span>🗓️</span><span>ลงคิว</span>
+            </button>
+            <a href="travel.html" id="tab-travel" class="sticker-btn py-2 text-[11px] font-bold bg-milk-50 hover:bg-mint-100 text-choco-700 flex flex-col items-center gap-0.5 no-underline">
+                <span>✈️</span><span>เที่ยว</span>
+            </a>
+        </nav>
+
+        <!-- ===== PANEL: HOME ===== -->
+        <section id="panel-home" class="space-y-4">
+            <!-- Month Filter Bar -->
+            <div class="sticker-card px-3 py-2 flex items-center justify-between bg-milk-50">
+                <button type="button" onclick="changeFinanceMonth(-1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100 hover:bg-caramel-100">◀</button>
+                <div class="text-xs font-bold text-choco-700">📆 สรุปเดือน <span class="fin-month-label"></span></div>
+                <button type="button" onclick="changeFinanceMonth(1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100 hover:bg-caramel-100">▶</button>
+            </div>
+
+            <!-- Balance Card -->
+            <div class="sticker-card p-4 bg-gradient-to-br from-mint-100 to-milk-50">
+                <div class="text-xs font-bold text-choco-500 mb-1">ยอดเงินคงเหลือเดือนนี้</div>
+                <div id="dash-balance" class="font-display text-3xl font-bold text-choco-700">฿0</div>
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                    <div class="bg-white/80 border-2 border-choco-600 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold text-choco-500">รายรับรวม</div>
+                        <div id="dash-income" class="text-base font-bold text-emerald-700">+฿0</div>
+                    </div>
+                    <div class="bg-white/80 border-2 border-choco-600 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold text-choco-500">รายจ่ายเฉลี่ย/เดือน</div>
+                        <div id="dash-expense" class="text-base font-bold text-rose-600">-฿0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly Budget Bar Card -->
+            <div class="sticker-card p-4 bg-milk-50 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-choco-700 flex items-center gap-1.5">
+                        <span>🎯</span><span id="budget-card-title">งบประมาณเดือนนี้</span>
+                    </h2>
+                    <button type="button" onclick="toggleBudgetEdit()" class="sticker-btn px-2.5 py-1 text-[11px] font-bold bg-caramel-100 hover:bg-caramel-200 shrink-0">
+                        ⚙️ ตั้งงบ
+                    </button>
+                </div>
+
+                <!-- 3-Option Segmented Pill Toggle -->
+                <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-milk-200/80 border-2 border-choco-600/20">
+                    <button type="button" id="budget-tab-month" onclick="setBudgetPeriod('month')" class="sticker-btn py-1.5 text-[11px] font-bold bg-mint-300 text-choco-700 flex items-center justify-center gap-1">
+                        <span>📅</span><span>รายเดือน</span>
+                    </button>
+                    <button type="button" id="budget-tab-week" onclick="setBudgetPeriod('week')" class="sticker-btn py-1.5 text-[11px] font-bold bg-milk-50 text-choco-600 flex items-center justify-center gap-1">
+                        <span>🗓️</span><span>รายสัปดาห์</span>
+                    </button>
+                    <button type="button" id="budget-tab-day" onclick="setBudgetPeriod('day')" class="sticker-btn py-1.5 text-[11px] font-bold bg-milk-50 text-choco-600 flex items-center justify-center gap-1">
+                        <span>☀️</span><span>รายวัน</span>
+                    </button>
+                </div>
+
+                <!-- Inline Edit Budget Form -->
+                <form id="budget-edit-form" onsubmit="saveBudget(event)" class="hidden flex items-center gap-2 bg-mint-100/70 border-2 border-dashed border-choco-600/40 rounded-2xl p-2.5">
+                    <input id="budget-input" type="number" min="1" step="1" required placeholder="เช่น 8000" class="sticker-input flex-1 px-3 py-1.5 text-sm font-bold text-choco-700 min-w-0">
+                    <button type="submit" class="sticker-btn px-3 py-1.5 text-xs font-bold bg-mint-300 hover:bg-mint-400 shrink-0">บันทึกงบ</button>
+                    <button type="button" onclick="toggleBudgetEdit(false)" class="sticker-btn px-2.5 py-1.5 text-xs font-bold bg-milk-100 hover:bg-strawberry-100 shrink-0">✕</button>
+                </form>
+
+                <!-- Progress Content -->
+                <div class="space-y-2">
+                    <div class="flex items-baseline justify-between gap-2 text-xs">
+                        <div>
+                            <span id="budget-spent-text" class="font-bold text-choco-700">฿0</span>
+                            <span class="text-choco-500"> / <span id="budget-total-text">฿8,000</span></span>
+                        </div>
+                        <span id="budget-pct-badge" class="px-2 py-0.5 rounded-full border border-choco-600 bg-mint-100 text-[10px] font-bold text-choco-700">0%</span>
+                    </div>
+
+                    <div class="w-full h-4 rounded-full bg-white border-2 border-choco-600 overflow-hidden p-[2px]">
+                        <div id="budget-progress-fill" class="h-full rounded-full bg-mint-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                        <span id="budget-status-label" class="text-emerald-700 truncate">ยังชิลอยู่ ใช้ได้สบายๆ ✨</span>
+                        <span id="budget-remaining-text" class="text-emerald-700 shrink-0">เหลือ ฿8,000</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Low Stock Spread Items Alert -->
+            <div id="dash-low-spread-wrap" class="hidden sticker-card p-4 bg-caramel-100 space-y-2">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-choco-700">🧴 ของใช้ระยะยาวใกล้หมด!</h2>
+                    <button type="button" onclick="switchTab('finance'); switchFinanceSub('spread');" class="text-xs font-bold underline text-choco-600">ไปดูทั้งหมด</button>
+                </div>
+                <div id="dash-low-spread-list" class="space-y-1.5"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="switchTab('wishlist')" class="sticker-card-sm bg-strawberry-100 p-3.5 text-left hover:bg-strawberry-200/70 transition">
+                    <div class="text-2xl mb-1">✨</div>
+                    <div class="text-xs font-bold text-choco-600">Wishlist</div>
+                    <div id="dash-wish-count" class="text-sm font-bold text-choco-700 mt-0.5">0 รายการ</div>
+                </button>
+                <button type="button" onclick="switchTab('queue')" class="sticker-card-sm bg-caramel-100 p-3.5 text-left hover:bg-caramel-200/70 transition">
+                    <div class="text-2xl mb-1">🗓️</div>
+                    <div class="text-xs font-bold text-choco-600">คิวนัดหมาย</div>
+                    <div id="dash-queue-count" class="text-sm font-bold text-choco-700 mt-0.5">0 คิว</div>
+                </button>
+            </div>
+
+            <!-- Travel Shortcut Card -->
+            <a href="travel.html" class="sticker-card-sm bg-mint-100 hover:bg-mint-200/80 p-3.5 flex items-center justify-between gap-3 transition no-underline">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-full bg-white border-2 border-choco-600 flex items-center justify-center text-xl shrink-0">✈️</div>
+                    <div>
+                        <div class="text-sm font-bold text-choco-700">memee Travel · วางแผนเที่ยว</div>
+                        <div class="text-[11px] font-medium text-choco-500">แพลนรายวัน · งบทริป/หาร · เตรียมของ</div>
+                    </div>
+                </div>
+                <span class="text-sm font-bold text-choco-700 shrink-0">→</span>
+            </a>
+
+            <div class="sticker-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-choco-700">📌 คิวที่กำลังจะมาถึง</h2>
+                    <button type="button" onclick="switchTab('queue')" class="text-xs font-bold underline text-choco-500">ดูทั้งหมด</button>
+                </div>
+                <div id="dash-upcoming-queues" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ===== PANEL: FINANCE ===== -->
+        <section id="panel-finance" class="hidden space-y-4">
+            <!-- Month Filter Bar -->
+            <div class="sticker-card px-3 py-2 flex items-center justify-between bg-milk-50">
+                <button type="button" onclick="changeFinanceMonth(-1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100 hover:bg-caramel-100">◀</button>
+                <div class="text-xs font-bold text-choco-700">📆 รายการเดือน <span class="fin-month-label"></span></div>
+                <button type="button" onclick="changeFinanceMonth(1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100 hover:bg-caramel-100">▶</button>
+            </div>
+
+            <!-- Sub tabs -->
+            <div class="flex gap-2">
+                <button type="button" onclick="switchFinanceSub('daily')" id="fin-sub-daily" class="sticker-btn flex-1 py-2 text-xs font-bold bg-mint-200">
+                    📝 รายรับ-รายจ่าย
+                </button>
+                <button type="button" onclick="switchFinanceSub('spread')" id="fin-sub-spread" class="sticker-btn flex-1 py-2 text-xs font-bold bg-milk-50">
+                    🧴 ของใช้ระยะยาว
+                </button>
+            </div>
+
+            <!-- Add Transaction Form -->
+            <form onsubmit="addTransaction(event)" class="sticker-card p-4 space-y-3">
+                <h2 class="text-sm font-bold text-choco-700">➕ เพิ่มรายการใหม่</h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="setTxType('expense')" id="tx-type-expense" class="sticker-btn py-1.5 text-xs font-bold bg-strawberry-200">รายจ่าย</button>
+                    <button type="button" onclick="setTxType('income')" id="tx-type-income" class="sticker-btn py-1.5 text-xs font-bold bg-milk-50">รายรับ</button>
+                </div>
+
+                <!-- Slip Attachment & AI Scanner Block -->
+                <div id="tx-slip-box" class="bg-caramel-100/70 border-2 border-dashed border-choco-600/50 rounded-2xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-choco-700">✨ แนบสลิป / สแกนด้วย AI</span>
+                        <span class="text-[10px] font-bold text-choco-500">ถ่ายปุ๊บ เติมช่องให้เลย</span>
+                    </div>
+
+                    <!-- Upload Button -->
+                    <div class="flex gap-2">
+                        <label class="sticker-btn flex-1 py-2 text-xs font-bold bg-mint-200 hover:bg-mint-300 flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>📷 ถ่าย/เลือกสลิป</span>
+                            <input id="tx-slip-input" type="file" accept="image/*" class="hidden" onchange="handleSlipUpload(event)">
+                        </label>
+                    </div>
+
+                    <!-- Thumbnail Preview & AI Scan Action -->
+                    <div id="tx-slip-preview-wrap" class="hidden bg-milk-50 border-2 border-choco-600 rounded-xl p-2 flex items-center gap-2.5">
+                        <img id="tx-slip-thumb" src="" alt="ตัวอย่างสลิป" class="w-12 h-14 rounded-lg border border-choco-600 object-cover shrink-0 bg-milk-100">
+                        <div class="flex-1 min-w-0 space-y-1.5">
+                            <div class="text-[11px] font-bold text-choco-700 truncate">แนบสลิปแล้ว 🧾</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" id="btn-ai-scan-slip" onclick="scanSlipWithAI()" class="sticker-btn px-2.5 py-1 text-[10.5px] font-bold bg-strawberry-200 hover:bg-strawberry-400">
+                                    🤖 ให้ AI อ่านสลิปเติมช่อง
+                                </button>
+                                <button type="button" onclick="clearSlipAttachment()" class="sticker-btn px-2 py-1 text-[10.5px] font-bold bg-milk-100 hover:bg-caramel-100">
+                                    ✕ ลบสลิป
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="tx-title" type="text" required placeholder="ชื่อรายการ (หรือใส่ #หมวด โน้ตสั้นๆ เช่น ข้าวเย็น #อาหาร)" class="sticker-input px-3 py-2 text-sm col-span-2">
+                    <input id="tx-amount" type="number" step="0.01" min="1" required placeholder="จำนวนเงิน (฿)" class="sticker-input px-3 py-2 text-sm">
+                    <input id="tx-date" type="date" required class="sticker-input px-3 py-2 text-sm">
+                    <select id="tx-category" class="sticker-input px-3 py-2 text-sm col-span-2 font-medium text-choco-700">
+                        <option value="อาหาร">🍜 อาหาร & เครื่องดื่ม</option>
+                        <option value="ของใช้">🧴 ของใช้ส่วนตัว</option>
+                        <option value="ช้อปปิ้ง">🛍️ ช้อปปิ้ง</option>
+                        <option value="เดินทาง">🚗 เดินทาง</option>
+                        <option value="บิลรายเดือน">💡 บิลรายเดือน</option>
+                        <option value="อื่นๆ">✨ อื่นๆ</option>
+                    </select>
+                </div>
+                <div id="tx-spread-wrap" class="bg-mint-100/70 border-2 border-dashed border-choco-600/40 rounded-2xl p-3 space-y-2">
+                    <label class="flex items-center gap-2 text-xs font-bold text-choco-700 cursor-pointer">
+                        <input id="tx-is-spread" type="checkbox" onchange="toggleSpreadMonths()" class="w-4 h-4 accent-[#4A2E1B]">
+                        เป็นของใช้ระยะยาว (เฉลี่ยรายเดือน / รายสัปดาห์)
+                    </label>
+                    <div id="tx-months-box" class="hidden flex items-center gap-2">
+                        <span class="text-xs font-medium">ใช้ได้ประมาณ</span>
+                        <input id="tx-months" type="number" min="1" max="60" value="3" class="sticker-input w-20 px-2.5 py-1 text-sm text-center">
+                        <select id="tx-duration-unit" class="sticker-input px-2.5 py-1 text-xs font-bold text-choco-700">
+                            <option value="month">เดือน</option>
+                            <option value="week">สัปดาห์</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="sticker-btn w-full py-2.5 text-sm font-bold bg-mint-300 hover:bg-mint-400">
+                    บันทึกรายการ
+                </button>
+            </form>
+
+            <!-- Daily Transactions List -->
+            <div id="fin-panel-daily" class="space-y-4">
+                <div id="fin-chart-card" class="sticker-card p-4 space-y-3 bg-milk-50">
+                    <h3 class="text-sm font-bold text-choco-700">📊 สรุปรายจ่ายตามหมวดหมู่</h3>
+                    <div id="fin-chart-content" class="flex items-center gap-4"></div>
+                </div>
+                <div class="sticker-card p-4 space-y-3">
+                    <h3 class="text-sm font-bold text-choco-700">📋 รายการประจำเดือนนี้</h3>
+                    <div id="tx-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- Spread Items List -->
+            <div id="fin-panel-spread" class="hidden space-y-3">
+                <div class="sticker-card p-4 bg-caramel-100 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-choco-600">ต้นทุนของใช้ระยะยาวเฉลี่ยรวมเดือนนี้</div>
+                        <div id="spread-monthly-total" class="font-display text-2xl sm:text-3xl font-bold text-choco-700 leading-tight mt-0.5">฿0 / เดือน</div>
+                        <div id="spread-daily-total" class="text-[11px] font-bold text-choco-500 mt-0.5">ตกสัปดาห์ละ ~฿0 · วันละ ~฿0</div>
+                    </div>
+                    <div class="bg-milk-50 border-2 border-choco-600 rounded-2xl px-3 py-2 text-center shrink-0">
+                        <div class="text-[10px] font-bold text-choco-500">กำลังใช้งาน</div>
+                        <div id="spread-item-count" class="text-base font-bold text-choco-700 leading-tight">0 ชิ้น</div>
+                    </div>
+                </div>
+                <div id="spread-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+        </section>
+
+        <!-- ===== PANEL: WISHLIST ===== -->
+        <section id="panel-wishlist" class="hidden space-y-4">
+            <form onsubmit="addWish(event)" class="sticker-card p-4 space-y-3">
+                <h2 class="text-sm font-bold text-choco-700">✨ เพิ่ม Someday Wishlist</h2>
+                <input id="wish-title" type="text" required placeholder="ของที่อยากได้ เช่น หูฟัง, กระเป๋า" class="sticker-input w-full px-3 py-2 text-sm">
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="wish-target" type="number" min="1" required placeholder="เป้าหมาย (฿)" class="sticker-input px-3 py-2 text-sm">
+                    <input id="wish-saved" type="number" min="0" value="0" placeholder="มีอยู่แล้ว (฿)" class="sticker-input px-3 py-2 text-sm">
+                </div>
+                <button type="submit" class="sticker-btn w-full py-2.5 text-sm font-bold bg-strawberry-200 hover:bg-strawberry-400">
+                    เพิ่มเข้ากระปุกออม
+                </button>
+            </form>
+
+            <div class="sticker-card p-4 space-y-3">
+                <h3 class="text-sm font-bold text-choco-700">🐷 กระปุกออมเงินของฉัน</h3>
+                <div id="wishlist-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ===== PANEL: QUEUE ===== -->
+        <section id="panel-queue" class="hidden space-y-4">
+            <form onsubmit="addQueue(event)" class="sticker-card p-4 space-y-3">
+                <h2 class="text-sm font-bold text-choco-700">🗓️ ลงคิวตัวเอง / นัดหมาย</h2>
+                <input id="queue-title" type="text" required placeholder="เช่น ทำเล็บ, หาหมอฟัน, จ่ายค่าห้อง" class="sticker-input w-full px-3 py-2 text-sm">
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="queue-date" type="date" required class="sticker-input px-3 py-2 text-sm">
+                    <input id="queue-time" type="time" required value="10:00" class="sticker-input px-3 py-2 text-sm">
+                </div>
+                <button type="submit" class="sticker-btn w-full py-2.5 text-sm font-bold bg-caramel-200 hover:bg-caramel-400">
+                    บันทึกคิว
+                </button>
+            </form>
+
+            <!-- Mini Monthly Calendar -->
+            <div class="sticker-card p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <button type="button" onclick="changeMonth(-1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100">◀</button>
+                    <h3 id="cal-month-label" class="text-sm font-bold text-choco-700"></h3>
+                    <button type="button" onclick="changeMonth(1)" class="sticker-btn px-2.5 py-1 text-xs font-bold bg-milk-100">▶</button>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-choco-500">
+                    <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+                </div>
+                <div id="cal-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+            </div>
+
+            <div class="sticker-card p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-choco-700">📋 รายการคิวทั้งหมด</h3>
+                <div id="queue-list" class="space-y-2"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ==================== FIREBASE SETUP ====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCbENl5pgJqtqb0sBlvUl-oCfqBskM7zzk",
+            authDomain: "memee-life.firebaseapp.com",
+            projectId: "memee-life",
+            storageBucket: "memee-life.firebasestorage.app",
+            messagingSenderId: "570021078989",
+            appId: "1:570021078989:web:7fc0f28c4e0ff369ee0684",
+            measurementId: "G-9L90HTYMCP"
+        };
+        let db = null;
+        try {
+            if (typeof firebase !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+            }
+        } catch (err) {
+            console.warn('Firebase init skipped:', err);
+        }
+
+        // ==================== STORAGE & STATE ====================
+        const USERS_KEY = 'memee_users_v1';
+        const SESSION_KEY = 'memee_current_user_v1';
+        const GEMINI_KEY_STORAGE = 'memee_gemini_api_key';
+        // วางคีย์จาก Google AI Studio (AIza...) แทนข้อความด้านล่างสำหรับเทสในเครื่อง
+        const EMBEDDED_GEMINI_API_KEY = 'วางคีย์_GEMINI_ของจริงตรงนี้';
+        const DEMO_USER = '__demo__';
+
+        let authMode = 'login'; // 'login' | 'register'
+        let currentUser = null;
+        let currentTxType = 'expense';
+        let calYear = new Date().getFullYear();
+        let calMonth = new Date().getMonth();
+        let finYear = new Date().getFullYear();
+        let finMonth = new Date().getMonth();
+        let bdayShownThisSession = false;
+        let pendingModalAction = null;
+        let tempAvatarDataUrl = null;
+        let tempSlipDataUrl = '';
+        let state = {
+            monthlyBudget: 8000,
+            weeklyBudget: 2000,
+            dailyBudget: 300,
+            budgetPeriod: 'month',
+            transactions: [],
+            wishlist: [],
+            queues: [],
+            profile: { nickname: '', avatar: '', birthday: '' }
+        };
+
+        const CATEGORY_META = {
+            'อาหาร': { emoji: '🍜', color: '#FF9BAE' },
+            'ของใช้': { emoji: '🧴', color: '#64C2A1' },
+            'ช้อปปิ้ง': { emoji: '🛍️', color: '#EAB676' },
+            'เดินทาง': { emoji: '🚗', color: '#9EC5FE' },
+            'บิลรายเดือน': { emoji: '💡', color: '#C5A3FF' },
+            'รายรับ': { emoji: '💰', color: '#64C2A1' },
+            'อื่นๆ': { emoji: '✨', color: '#FBE0B5' }
+        };
+
+        function getTodayStr() {
+            const d = new Date();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${d.getFullYear()}-${m}-${day}`;
+        }
+
+        function uid() {
+            return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        }
+
+        function formatBaht(num) {
+            return '฿' + Number(num || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+        }
+
+        function getUsers() {
+            try {
+                return JSON.parse(localStorage.getItem(USERS_KEY) || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function saveUsers(users) {
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        }
+
+        function getDataKey(username) {
+            return `memee_data_v1_${username}`;
+        }
+
+        function saveState() {
+            if (!currentUser || currentUser === DEMO_USER) return;
+            try {
+                localStorage.setItem(getDataKey(currentUser), JSON.stringify(state));
+            } catch (err) {
+                console.warn('localStorage save error (อาจเป็นเพราะรูปสลิปใหญ่เกิน):', err);
+            }
+            if (db) {
+                db.collection('users').doc(currentUser).set({
+                    state: state,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true }).catch(err => {
+                    console.warn('Firebase sync error:', err);
+                });
+            }
+        }
+
+        function ensureBudgetDefaults(obj) {
+            if (!obj) return;
+            if (typeof obj.monthlyBudget !== 'number' || obj.monthlyBudget <= 0) obj.monthlyBudget = 8000;
+            if (typeof obj.weeklyBudget !== 'number' || obj.weeklyBudget <= 0) obj.weeklyBudget = 2000;
+            if (typeof obj.dailyBudget !== 'number' || obj.dailyBudget <= 0) obj.dailyBudget = 300;
+            if (!['month', 'week', 'day'].includes(obj.budgetPeriod)) obj.budgetPeriod = 'month';
+        }
+
+        function loadState(username) {
+            if (username === DEMO_USER) {
+                const today = getTodayStr();
+                return {
+                    monthlyBudget: 8000,
+                    weeklyBudget: 2000,
+                    dailyBudget: 300,
+                    budgetPeriod: 'month',
+                    transactions: [
+                        { id: uid(), type: 'income', title: 'เงินเดือน', amount: 22000, date: '2026-12-01', category: 'รายรับ', isSpread: false, months: 1 },
+                        { id: uid(), type: 'expense', title: 'ค่าห้องพัก + ค่าน้ำไฟ', amount: 4200, date: '2026-12-05', category: 'บิลรายเดือน', isSpread: false, months: 1 },
+                        { id: uid(), type: 'expense', title: 'ค่าอาหารกลางวัน + กาแฟ', amount: 1300, date: '2026-12-18', category: 'อาหาร', isSpread: false, months: 1 },
+                        { id: uid(), type: 'expense', title: 'ข้าวเที่ยง + ชานมไข่มุก', amount: 250, date: today, category: 'อาหาร', isSpread: false, months: 1 },
+                        { id: uid(), type: 'expense', title: 'กันแดด (ใช้ได้ 3 เดือน)', amount: 450, date: '2026-12-10', category: 'ของใช้', isSpread: true, months: 3 },
+                        { id: uid(), type: 'expense', title: 'แชมพูขวดใหญ่ (4 เดือน)', amount: 320, date: '2026-12-15', category: 'ของใช้', isSpread: true, months: 4 },
+                    ],
+                    wishlist: [
+                        { id: uid(), title: 'หูฟังไร้สายสีครีม', target: 1500, saved: 650, done: false },
+                        { id: uid(), title: 'เคสมือถือใหม่', target: 390, saved: 390, done: true },
+                    ],
+                    queues: [
+                        { id: uid(), title: 'ตัดผมร้านประจำ', date: today, time: '14:00', done: false },
+                    ],
+                    profile: { nickname: 'มีมี่ (Demo)', avatar: '', birthday: '' }
+                };
+            }
+            try {
+                const raw = localStorage.getItem(getDataKey(username));
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (!parsed.profile) {
+                        parsed.profile = { nickname: username, avatar: '', birthday: '' };
+                    }
+                    ensureBudgetDefaults(parsed);
+                    return parsed;
+                }
+            } catch {}
+            return {
+                monthlyBudget: 8000,
+                weeklyBudget: 2000,
+                dailyBudget: 300,
+                budgetPeriod: 'month',
+                transactions: [],
+                wishlist: [],
+                queues: [],
+                profile: { nickname: username, avatar: '', birthday: '' }
+            };
+        }
+
+        // ==================== PROFILE HELPERS ====================
+        function getDisplayName() {
+            if (state.profile && state.profile.nickname && state.profile.nickname.trim()) {
+                return state.profile.nickname.trim();
+            }
+            return currentUser === DEMO_USER ? 'โหมดตัวอย่าง' : (currentUser || '');
+        }
+
+        function isBirthdayToday() {
+            const bday = state.profile && state.profile.birthday;
+            if (!bday) return false;
+            const today = new Date();
+            const [, bm, bd] = bday.split('-');
+            return parseInt(bm, 10) === (today.getMonth() + 1) && parseInt(bd, 10) === today.getDate();
+        }
+
+        function renderAvatarTo(el, avatarUrl) {
+            if (avatarUrl) {
+                el.innerHTML = `<img src="${avatarUrl}" alt="avatar" class="w-full h-full object-cover">`;
+            } else {
+                el.innerHTML = '🏡';
+            }
+        }
+
+        function renderHeaderProfile() {
+            document.getElementById('user-display-name').textContent = getDisplayName();
+            renderAvatarTo(document.getElementById('header-avatar'), state.profile && state.profile.avatar);
+            const badge = document.getElementById('user-bday-badge');
+            const bday = isBirthdayToday();
+            badge.textContent = bday ? '🎂 สุขสันต์วันเกิด!' : '👋';
+            if (bday && !bdayShownThisSession && currentUser) {
+                bdayShownThisSession = true;
+                setTimeout(triggerBirthdayCelebration, 500);
+            }
+        }
+
+        function triggerBirthdayCelebration() {
+            document.getElementById('bday-modal-name').textContent = getDisplayName();
+            const modal = document.getElementById('birthday-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const colors = ['#FF9BAE', '#64C2A1', '#EAB676', '#FFD1DA', '#BCEAD9', '#FFF2DC'];
+            for (let i = 0; i < 42; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.backgroundColor = colors[i % colors.length];
+                piece.style.animationDuration = (2.2 + Math.random() * 2.2) + 's';
+                piece.style.animationDelay = (Math.random() * 0.6) + 's';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 5000);
+            }
+        }
+
+        function closeBirthdayModal() {
+            const modal = document.getElementById('birthday-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==================== BACKUP / EXPORT / IMPORT ====================
+        function downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportJSON() {
+            const filename = `memee-backup-${getTodayStr()}.json`;
+            downloadFile(filename, JSON.stringify(state, null, 2), 'application/json');
+            showToast('ดาวน์โหลดไฟล์สำรอง .json แล้ว!', '📥');
+        }
+
+        function exportCSV() {
+            const header = ['วันที่', 'ประเภท', 'หมวดหมู่', 'รายการ', 'จำนวนเงิน', 'ของใช้ระยะยาว', 'จำนวนเดือน'].join(',');
+            const rows = (state.transactions || []).map(t => [
+                t.date,
+                t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
+                `"${String(t.category || 'อื่นๆ').replace(/"/g, '""')}"`,
+                `"${String(t.title || '').replace(/"/g, '""')}"`,
+                t.amount,
+                t.isSpread ? 'ใช่' : 'ไม่',
+                t.months || 1
+            ].join(','));
+            downloadFile(`memee-finance-${getTodayStr()}.csv`, '\uFEFF' + [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
+            showToast('ส่งออกไฟล์ CSV เปิดใน Excel ได้เลย!', '📊');
+        }
+
+        function importJSON(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid format');
+                    state = {
+                        monthlyBudget: (typeof parsed.monthlyBudget === 'number' && parsed.monthlyBudget > 0) ? parsed.monthlyBudget : 8000,
+                        weeklyBudget: (typeof parsed.weeklyBudget === 'number' && parsed.weeklyBudget > 0) ? parsed.weeklyBudget : 2000,
+                        dailyBudget: (typeof parsed.dailyBudget === 'number' && parsed.dailyBudget > 0) ? parsed.dailyBudget : 300,
+                        budgetPeriod: ['month', 'week', 'day'].includes(parsed.budgetPeriod) ? parsed.budgetPeriod : 'month',
+                        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                        wishlist: Array.isArray(parsed.wishlist) ? parsed.wishlist : [],
+                        queues: Array.isArray(parsed.queues) ? parsed.queues : [],
+                        profile: parsed.profile || state.profile
+                    };
+                    saveState();
+                    renderHeaderProfile();
+                    renderAll();
+                    closeProfileModal();
+                    showToast('นำเข้าข้อมูลสำรองสำเร็จ!', '📤');
+                } catch {
+                    showToast('ไฟล์สำรองไม่ถูกต้อง ลองใหม่อีกครั้งนะ', '❌');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function openProfileModal() {
+            tempAvatarDataUrl = (state.profile && state.profile.avatar) || '';
+            document.getElementById('profile-username-readonly').value = currentUser === DEMO_USER ? 'demo (โหมดตัวอย่าง)' : (currentUser || '');
+            document.getElementById('profile-nickname').value = getDisplayName();
+            document.getElementById('profile-birthday').value = (state.profile && state.profile.birthday) || '';
+            document.getElementById('profile-avatar-input').value = '';
+            renderAvatarTo(document.getElementById('profile-preview-avatar'), tempAvatarDataUrl);
+
+            const modal = document.getElementById('profile-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById('profile-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAvatarUpload(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 200;
+                    let w = img.width, h = img.height;
+                    if (w > h) { if (w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; } }
+                    else { if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; } }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    tempAvatarDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    renderAvatarTo(document.getElementById('profile-preview-avatar'), tempAvatarDataUrl);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearProfileAvatar() {
+            tempAvatarDataUrl = '';
+            document.getElementById('profile-avatar-input').value = '';
+            renderAvatarTo(document.getElementById('profile-preview-avatar'), '');
+        }
+
+        function saveProfile(e) {
+            e.preventDefault();
+            const nickname = document.getElementById('profile-nickname').value.trim();
+            const birthday = document.getElementById('profile-birthday').value;
+            if (!nickname) return;
+
+            state.profile = {
+                nickname,
+                avatar: tempAvatarDataUrl || '',
+                birthday: birthday || ''
+            };
+            saveState();
+            renderHeaderProfile();
+            closeProfileModal();
+            showToast(isBirthdayToday() ? 'บันทึกแล้ว สุขสันต์วันเกิดนะ! 🎂' : 'อัปเดตโปรไฟล์เรียบร้อย!', '🎀');
+        }
+
+        // ==================== UI HELPERS ====================
+        let toastTimer = null;
+        function showToast(text, icon = '✨') {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = text;
+            document.getElementById('toast-icon').textContent = icon;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+
+        function openModal({ icon = '🤔', title = 'ยืนยัน', desc = '', onConfirm }) {
+            document.getElementById('modal-icon').textContent = icon;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            pendingModalAction = onConfirm || null;
+            const overlay = document.getElementById('modal-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+
+        function closeModal() {
+            const overlay = document.getElementById('modal-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            pendingModalAction = null;
+        }
+
+        document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+            if (typeof pendingModalAction === 'function') pendingModalAction();
+            closeModal();
+        });
+
+        // ==================== AUTH ====================
+        function toggleAuthMode() {
+            authMode = authMode === 'login' ? 'register' : 'login';
+            const isReg = authMode === 'register';
+            document.getElementById('auth-title').textContent = isReg ? 'สมัครสมาชิกใหม่' : 'เข้าสู่ระบบ memee';
+            document.getElementById('auth-submit-btn').textContent = isReg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+            document.getElementById('auth-toggle-text').textContent = isReg ? 'มีบัญชีอยู่แล้ว?' : 'ยังไม่มีบัญชีใช่มั้ย?';
+            document.getElementById('auth-toggle-btn').textContent = isReg ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก';
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+            if (!username || !password) return;
+
+            const btn = document.getElementById('auth-submit-btn');
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'กำลังเชื่อมต่อ...';
+
+            try {
+                if (!db) throw new Error('Firebase unavailable');
+                const docRef = db.collection('users').doc(username);
+                const docSnap = await docRef.get();
+
+                if (authMode === 'register') {
+                    if (docSnap.exists) {
+                        showToast('ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่นนะ', '⚠️');
+                        return;
+                    }
+                    const initialState = {
+                        monthlyBudget: 8000,
+                        weeklyBudget: 2000,
+                        dailyBudget: 300,
+                        budgetPeriod: 'month',
+                        transactions: [],
+                        wishlist: [],
+                        queues: [],
+                        profile: { nickname: username, avatar: '', birthday: '' }
+                    };
+                    await docRef.set({
+                        password: password,
+                        state: initialState,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    localStorage.setItem(getDataKey(username), JSON.stringify(initialState));
+                    showToast('สมัครสมาชิกสำเร็จ! (เชื่อม Firebase แล้ว)', '🎉');
+                    loginAs(username, initialState);
+                } else {
+                    if (!docSnap.exists) {
+                        showToast('ยังไม่พบบัญชีนี้ ลองกดสมัครสมาชิกนะ', '⚠️');
+                        return;
+                    }
+                    const data = docSnap.data();
+                    if (data.password !== password) {
+                        showToast('รหัสผ่านไม่ถูกต้อง', '❌');
+                        return;
+                    }
+                    const cloudState = data.state || {
+                        monthlyBudget: 8000,
+                        weeklyBudget: 2000,
+                        dailyBudget: 300,
+                        budgetPeriod: 'month',
+                        transactions: [],
+                        wishlist: [],
+                        queues: [],
+                        profile: { nickname: username, avatar: '', birthday: '' }
+                    };
+                    if (!cloudState.profile) cloudState.profile = { nickname: username, avatar: '', birthday: '' };
+                    ensureBudgetDefaults(cloudState);
+                    localStorage.setItem(getDataKey(username), JSON.stringify(cloudState));
+                    showToast(`ยินดีต้อนรับกลับนะ ${cloudState.profile.nickname || username}!`, '🏡');
+                    loginAs(username, cloudState);
+                }
+            } catch (err) {
+                console.error('Firebase auth error:', err);
+                showToast('เชื่อมต่อ Firebase ไม่สำเร็จ ลองกดโหมดตัวอย่างนะ', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            }
+        }
+
+        function enterDemoMode() {
+            showToast('เข้าสู่โหมดตัวอย่างแล้ว', '🎮');
+            loginAs(DEMO_USER);
+        }
+
+        function loginAs(username, preloadedState = null) {
+            currentUser = username;
+            if (username !== DEMO_USER) {
+                localStorage.setItem(SESSION_KEY, username);
+            }
+            state = preloadedState || loadState(username);
+            renderHeaderProfile();
+            document.getElementById('view-landing').classList.add('hidden');
+            document.getElementById('view-app').classList.remove('hidden');
+            const txDateEl = document.getElementById('tx-date');
+            if (txDateEl) txDateEl.value = getTodayStr();
+            const queueDateEl = document.getElementById('queue-date');
+            if (queueDateEl) queueDateEl.value = getTodayStr();
+            renderAll();
+        }
+
+        function logout() {
+            localStorage.removeItem(SESSION_KEY);
+            currentUser = null;
+            document.getElementById('view-app').classList.add('hidden');
+            document.getElementById('view-landing').classList.remove('hidden');
+            document.getElementById('auth-password').value = '';
+        }
+
+        // ==================== NAVIGATION ====================
+        function switchTab(tab) {
+            ['home', 'finance', 'wishlist', 'queue'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.toggle('bg-mint-300', t === tab);
+                btn.classList.toggle('bg-milk-50', t !== tab);
+            });
+            renderAll();
+        }
+
+        function switchFinanceSub(sub) {
+            document.getElementById('fin-panel-daily').classList.toggle('hidden', sub !== 'daily');
+            document.getElementById('fin-panel-spread').classList.toggle('hidden', sub !== 'spread');
+            document.getElementById('fin-sub-daily').classList.toggle('bg-mint-200', sub === 'daily');
+            document.getElementById('fin-sub-daily').classList.toggle('bg-milk-50', sub !== 'daily');
+            document.getElementById('fin-sub-spread').classList.toggle('bg-mint-200', sub === 'spread');
+            document.getElementById('fin-sub-spread').classList.toggle('bg-milk-50', sub !== 'spread');
+        }
+
+        // ==================== FINANCE ====================
+        function setTxType(type) {
+            currentTxType = type;
+            document.getElementById('tx-type-expense').classList.toggle('bg-strawberry-200', type === 'expense');
+            document.getElementById('tx-type-expense').classList.toggle('bg-milk-50', type !== 'expense');
+            document.getElementById('tx-type-income').classList.toggle('bg-mint-200', type === 'income');
+            document.getElementById('tx-type-income').classList.toggle('bg-milk-50', type !== 'income');
+            document.getElementById('tx-spread-wrap').classList.toggle('hidden', type !== 'expense');
+            document.getElementById('tx-category').classList.toggle('hidden', type !== 'expense');
+        }
+
+        function changeFinanceMonth(delta) {
+            finMonth += delta;
+            if (finMonth < 0) { finMonth = 11; finYear--; }
+            if (finMonth > 11) { finMonth = 0; finYear++; }
+            renderAll();
+        }
+
+        function getSelectedMonthKey() {
+            return `${finYear}-${String(finMonth + 1).padStart(2, '0')}`;
+        }
+
+        function getSelectedMonthLabel() {
+            const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+            return `${thaiMonths[finMonth]} ${finYear + 543}`;
+        }
+
+        function getFilteredTransactions() {
+            const key = getSelectedMonthKey();
+            return state.transactions.filter(t => String(t.date || '').startsWith(key));
+        }
+
+        function toggleSpreadMonths() {
+            const checked = document.getElementById('tx-is-spread').checked;
+            document.getElementById('tx-months-box').classList.toggle('hidden', !checked);
+        }
+
+        // ==================== SLIP ATTACHMENT & AI SCANNER ====================
+        function handleSlipUpload(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 800;
+                    let w = img.width, h = img.height;
+                    if (w > h) {
+                        if (w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+                    } else {
+                        if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    tempSlipDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    document.getElementById('tx-slip-thumb').src = tempSlipDataUrl;
+                    document.getElementById('tx-slip-preview-wrap').classList.remove('hidden');
+                    showToast('แนบสลิปเรียบร้อย! กดให้ AI อ่านหรือกรอกเองได้เลย', '🧾');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearSlipAttachment() {
+            tempSlipDataUrl = '';
+            const input = document.getElementById('tx-slip-input');
+            if (input) input.value = '';
+            const thumb = document.getElementById('tx-slip-thumb');
+            if (thumb) thumb.src = '';
+            const wrap = document.getElementById('tx-slip-preview-wrap');
+            if (wrap) wrap.classList.add('hidden');
+        }
+
+        async function scanSlipWithAI() {
+            if (!tempSlipDataUrl) {
+                showToast('กรุณาเลือกรูปสลิปก่อนนะ', '⚠️');
+                return;
+            }
+            const embeddedKey = EMBEDDED_GEMINI_API_KEY && !EMBEDDED_GEMINI_API_KEY.includes('วางคีย์_')
+                ? EMBEDDED_GEMINI_API_KEY.trim()
+                : '';
+            const apiKey = embeddedKey || (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+            if (!apiKey) {
+                toggleApiKeyBox(true);
+                showToast('ยังไม่มีคีย์ในโค้ด วาง Gemini API Key ก่อนสแกนนะ', '🔑');
+                return;
+            }
+
+            const btn = document.getElementById('btn-ai-scan-slip');
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ กำลังสแกน...';
+
+            try {
+                const base64Data = tempSlipDataUrl.split(',')[1];
+                const prompt = `อ่านสลิปโอนเงินหรือใบเสร็จในรูปนี้ แล้วตอบกลับเป็น JSON ล้วนเท่านั้น (ห้ามมีข้อความอื่นหรือ markdown) ตามรูปแบบนี้:
+{"title": "ชื่อร้านหรือผู้รับโอนสั้นๆ", "amount": 0, "date": "YYYY-MM-DD", "category": "อาหาร|ของใช้|ช้อปปิ้ง|เดินทาง|บิลรายเดือน|อื่นๆ"}
+หากไม่พบวันที่ให้ใช้วันนี้ ${getTodayStr()} และเลือก category ที่ใกล้เคียงที่สุดเพียง 1 คำจากตัวเลือกข้างต้น`;
+
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: prompt },
+                                { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: {
+                            temperature: 0.1
+                        }
+                    })
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                if (!jsonMatch) throw new Error('No JSON returned');
+                const parsed = JSON.parse(jsonMatch[0]);
+
+                if (parsed.title) document.getElementById('tx-title').value = String(parsed.title).trim();
+                if (typeof parsed.amount === 'number' && parsed.amount > 0) {
+                    document.getElementById('tx-amount').value = parsed.amount;
+                } else if (parsed.amount && !isNaN(parseFloat(parsed.amount))) {
+                    document.getElementById('tx-amount').value = parseFloat(parsed.amount);
+                }
+                if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+                    document.getElementById('tx-date').value = parsed.date;
+                }
+                const validCats = ['อาหาร', 'ของใช้', 'ช้อปปิ้ง', 'เดินทาง', 'บิลรายเดือน', 'อื่นๆ'];
+                if (parsed.category && validCats.includes(parsed.category) && currentTxType === 'expense') {
+                    document.getElementById('tx-category').value = parsed.category;
+                }
+
+                showToast('AI สแกนสลิปเรียบร้อย! ตรวจสอบก่อนกดบันทึกนะ', '🤖');
+            } catch (err) {
+                console.error('AI slip scan error:', err);
+                showToast('สแกนไม่สำเร็จ เช็ก API Key หรือลองกรอกเองได้เลยนะ', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            }
+        }
+
+        function openSlipModal(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx || !tx.slipImage) return;
+            document.getElementById('slip-modal-title').textContent = `🧾 ${tx.title}`;
+            document.getElementById('slip-modal-img').src = tx.slipImage;
+            const modal = document.getElementById('slip-view-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSlipModal() {
+            const modal = document.getElementById('slip-view-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('slip-modal-img').src = '';
+        }
+
+        function addTransaction(e) {
+            e.preventDefault();
+            const title = document.getElementById('tx-title').value.trim();
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const date = document.getElementById('tx-date').value || getTodayStr();
+            const category = currentTxType === 'income' ? 'รายรับ' : (document.getElementById('tx-category').value || 'อื่นๆ');
+            const isSpread = currentTxType === 'expense' && document.getElementById('tx-is-spread').checked;
+            const unit = isSpread ? (document.getElementById('tx-duration-unit').value || 'month') : 'month';
+            const durationVal = isSpread ? Math.max(1, parseInt(document.getElementById('tx-months').value || '3', 10)) : 1;
+            const months = isSpread ? (unit === 'week' ? Math.max(0.25, durationVal / 4.345) : durationVal) : 1;
+
+            if (!title || isNaN(amount) || amount <= 0) return;
+
+            state.transactions.unshift({
+                id: uid(),
+                type: currentTxType,
+                title,
+                amount,
+                date,
+                category,
+                isSpread,
+                months,
+                durationVal,
+                durationUnit: unit,
+                slipImage: tempSlipDataUrl || ''
+            });
+            saveState();
+            e.target.reset();
+            clearSlipAttachment();
+            document.getElementById('tx-date').value = getTodayStr();
+            document.getElementById('tx-months').value = 3;
+            document.getElementById('tx-duration-unit').value = 'month';
+            toggleSpreadMonths();
+            renderAll();
+            showToast('บันทึกรายการแล้ว!', '💰');
+        }
+
+        function deleteTransaction(id) {
+            openModal({
+                icon: '🗑️',
+                title: 'ยืนยันการลบรายการ',
+                desc: 'คุณต้องการลบรายการนี้ใช่ไหมครับ?',
+                onConfirm: () => {
+                    state.transactions = state.transactions.filter(t => t.id !== id);
+                    saveState();
+                    renderAll();
+                    showToast('ลบรายการแล้ว', '🗑️');
+                }
+            });
+        }
+
+        function rebuySpread(id) {
+            const item = state.transactions.find(t => t.id === id);
+            if (!item) return;
+            state.transactions.unshift({
+                id: uid(),
+                type: 'expense',
+                title: item.title,
+                amount: item.amount,
+                date: getTodayStr(),
+                category: item.category || 'ของใช้',
+                isSpread: true,
+                months: item.months,
+                durationVal: item.durationVal || item.months,
+                durationUnit: item.durationUnit || 'month'
+            });
+            saveState();
+            renderAll();
+            showToast(`บันทึกซื้อซ้ำ "${item.title}" แล้ว!`, '🔄');
+        }
+
+        function renderCategoryChart(filteredTx) {
+            const el = document.getElementById('fin-chart-content');
+            const expenses = filteredTx.filter(t => t.type === 'expense');
+            if (!expenses.length) {
+                el.innerHTML = `<div class="text-xs text-choco-500 text-center w-full py-2">ยังไม่มีรายจ่ายในเดือนนี้</div>`;
+                return;
+            }
+            const totals = {};
+            let grandTotal = 0;
+            expenses.forEach(tx => {
+                const cat = tx.category || 'อื่นๆ';
+                const val = tx.isSpread ? tx.amount / tx.months : tx.amount;
+                totals[cat] = (totals[cat] || 0) + val;
+                grandTotal += val;
+            });
+
+            const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+            let acc = 0;
+            const gradientParts = entries.map(([cat, val]) => {
+                const start = (acc / grandTotal) * 100;
+                acc += val;
+                const end = (acc / grandTotal) * 100;
+                const color = (CATEGORY_META[cat] && CATEGORY_META[cat].color) || '#FBE0B5';
+                return `${color} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+            });
+
+            const legendHtml = entries.map(([cat, val]) => {
+                const meta = CATEGORY_META[cat] || CATEGORY_META['อื่นๆ'];
+                const pct = Math.round((val / grandTotal) * 100);
+                return `
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <div class="flex items-center gap-1.5 truncate">
+                        <span class="w-2.5 h-2.5 rounded-full border border-choco-600 shrink-0" style="background:${meta.color}"></span>
+                        <span class="truncate font-bold text-choco-700">${meta.emoji} ${escapeHtml(cat)}</span>
+                    </div>
+                    <span class="font-bold text-choco-500 shrink-0">${pct}% (${formatBaht(val)})</span>
+                </div>`;
+            }).join('');
+
+            el.innerHTML = `
+                <div class="relative w-24 h-24 rounded-full border-[2.5px] border-choco-600 shrink-0 flex items-center justify-center shadow-[0_3px_0_#4A2E1B]"
+                    style="background: conic-gradient(${gradientParts.join(', ')})">
+                    <div class="w-12 h-12 rounded-full bg-milk-50 border-2 border-choco-600 flex flex-col items-center justify-center">
+                        <span class="text-[8px] font-bold text-choco-500 leading-none">รวม</span>
+                        <span class="text-[10px] font-bold text-choco-700 leading-tight">${formatBaht(grandTotal).replace('฿','')}</span>
+                    </div>
+                </div>
+                <div class="flex-1 space-y-1.5 min-w-0">${legendHtml}</div>
+            `;
+        }
+
+        function renderTransactions() {
+            const list = document.getElementById('tx-list');
+            const filtered = getFilteredTransactions();
+            renderCategoryChart(filtered);
+            if (!filtered.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-6">ไม่มีรายการในเดือน ${getSelectedMonthLabel()} ✨</div>`;
+                return;
+            }
+            list.innerHTML = filtered.map(tx => {
+                const isInc = tx.type === 'income';
+                const perMonth = tx.isSpread ? tx.amount / tx.months : tx.amount;
+                const catMeta = CATEGORY_META[tx.category || (isInc ? 'รายรับ' : 'อื่นๆ')] || CATEGORY_META['อื่นๆ'];
+                return `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl border-2 border-choco-600 bg-milk-50">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-choco-700 truncate">${escapeHtml(tx.title)}</div>
+                        <div class="text-[11px] text-choco-500 flex items-center flex-wrap gap-1.5">
+                            <span>${catMeta.emoji} ${escapeHtml(tx.category || (isInc ? 'รายรับ' : 'อื่นๆ'))} · ${tx.date}${tx.isSpread ? ` · เฉลี่ย ${formatBaht(perMonth)}/ด.` : ''}</span>
+                            ${tx.slipImage ? `<button type="button" onclick="openSlipModal('${tx.id}')" class="px-1.5 py-0.5 rounded-full border border-choco-600 bg-caramel-100 hover:bg-caramel-200 text-[10px] font-bold text-choco-700">🧾 ดูสลิป</button>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-sm font-bold ${isInc ? 'text-emerald-700' : 'text-rose-600'}">
+                            ${isInc ? '+' : '-'}${formatBaht(tx.amount)}
+                        </div>
+                        <button type="button" onclick="deleteTransaction('${tx.id}')" class="sticker-btn px-2 py-1 text-xs bg-strawberry-100 hover:bg-strawberry-200" title="ลบ">🗑️</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderSpreadItems() {
+            const list = document.getElementById('spread-list');
+            const items = state.transactions.filter(t => t.type === 'expense' && t.isSpread);
+            const monthlyTotal = items.reduce((sum, item) => sum + (item.amount / item.months), 0);
+            const weeklyTotal = Math.round(monthlyTotal / 4);
+            const dailyTotal = Math.round(monthlyTotal / 30);
+
+            document.getElementById('spread-monthly-total').textContent = `${formatBaht(monthlyTotal)} / เดือน`;
+            document.getElementById('spread-daily-total').textContent = `ตกสัปดาห์ละ ~${formatBaht(weeklyTotal)} · วันละ ~${formatBaht(dailyTotal)}`;
+            document.getElementById('spread-item-count').textContent = `${items.length} ชิ้น`;
+
+            if (!items.length) {
+                list.innerHTML = `<div class="sm:col-span-2 sticker-card p-6 text-center text-xs text-choco-500">ยังไม่มีของใช้ระยะยาว ติ๊กช่อง "เฉลี่ยค่ารายเดือน" ตอนเพิ่มรายจ่ายได้เลย 🧴</div>`;
+                return;
+            }
+
+            const thaiMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+            const fmtThaiDate = (d) => `${d.getDate()} ${thaiMonths[d.getMonth()]} ${String(d.getFullYear() + 543).slice(-2)}`;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            list.innerHTML = items.map(item => {
+                const isWeek = item.durationUnit === 'week';
+                const durVal = item.durationVal || item.months;
+                const durLabel = isWeek ? `${durVal} สัปดาห์` : `${durVal} เดือน`;
+                const perMonth = item.amount / item.months;
+                const perUnit = item.amount / durVal;
+                const unitCostLabel = isWeek ? `ตกสัปดาห์ละ ${formatBaht(perUnit)}` : `ตกเดือนละ ${formatBaht(perMonth)}`;
+
+                const startDate = new Date(item.date + 'T00:00:00');
+                const endDate = new Date(startDate);
+                endDate.setDate(endDate.getDate() + (isWeek ? durVal * 7 : Math.round(item.months * 30)));
+
+                const totalDays = Math.max(1, Math.round((endDate - startDate) / 86400000));
+                const elapsedDays = Math.max(0, Math.round((today - startDate) / 86400000));
+                const daysLeft = Math.max(0, Math.round((endDate - today) / 86400000));
+                const pct = Math.min(100, Math.max(3, Math.round((elapsedDays / totalDays) * 100)));
+                const isLow = daysLeft <= (isWeek ? 7 : 30);
+
+                return `
+                <div class="sticker-card p-3.5 flex flex-col justify-between space-y-2.5 bg-milk-50">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-choco-700 truncate">${escapeHtml(item.title)}</div>
+                                <div class="text-[11px] text-choco-500">ซื้อ ${fmtThaiDate(startDate)} · ใช้ได้ ${durLabel}</div>
+                            </div>
+                            ${isLow ? `<span class="shrink-0 px-2 py-0.5 rounded-full bg-caramel-200 border-[1.5px] border-choco-600 text-[10px] font-bold text-choco-700">ใกล้หมด!</span>` : ''}
+                        </div>
+
+                        <div class="rounded-2xl border-2 border-choco-600 bg-mint-100/70 px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-medium text-choco-500">${formatBaht(item.amount)} ÷ ${durLabel}</span>
+                            <span class="text-xs font-bold text-choco-700 shrink-0">${unitCostLabel}</span>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="w-full h-2.5 rounded-full bg-white border-[1.5px] border-choco-600 overflow-hidden">
+                                <div class="h-full ${isLow ? 'bg-caramel-400' : 'bg-mint-400'} transition-all" style="width:${pct}%"></div>
+                            </div>
+                            <div class="text-[11px] text-choco-500 flex items-center gap-1">
+                                <span>🗓️</span>
+                                <span>คาดว่าจะหมด: ${fmtThaiDate(endDate)} (อีก ${daysLeft} วัน)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 pt-0.5">
+                        <button type="button" onclick="rebuySpread('${item.id}')" class="sticker-btn flex-1 py-2 text-xs font-bold bg-milk-100 hover:bg-mint-100 flex items-center justify-center gap-1">
+                            <span>🔄</span><span>ซื้อซ้ำตัวเดิม</span>
+                        </button>
+                        <button type="button" onclick="deleteTransaction('${item.id}')" class="sticker-btn px-3 py-2 text-xs font-bold bg-strawberry-100 hover:bg-strawberry-200" title="ลบรายการ">
+                            🗑️
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // ==================== WISHLIST ====================
+        function addWish(e) {
+            e.preventDefault();
+            const title = document.getElementById('wish-title').value.trim();
+            const target = parseFloat(document.getElementById('wish-target').value);
+            const saved = Math.min(target, parseFloat(document.getElementById('wish-saved').value || '0'));
+            if (!title || isNaN(target) || target <= 0) return;
+
+            state.wishlist.unshift({ id: uid(), title, target, saved, done: saved >= target });
+            saveState();
+            e.target.reset();
+            document.getElementById('wish-saved').value = 0;
+            renderAll();
+            showToast('เพิ่มเข้า Wishlist แล้ว!', '✨');
+        }
+
+        function addWishMoney(id, amount) {
+            const w = state.wishlist.find(x => x.id === id);
+            if (!w || w.done) return;
+            w.saved = Math.min(w.target, w.saved + amount);
+            if (w.saved >= w.target) {
+                w.done = true;
+                showToast(`ออมครบแล้ว! "${w.title}" 🎉`, '🎉');
+            } else {
+                showToast(`หยอดกระปุก +฿${amount}`, '🐷');
+            }
+            saveState();
+            renderAll();
+        }
+
+        function toggleWishDone(id) {
+            const w = state.wishlist.find(x => x.id === id);
+            if (!w) return;
+            w.done = !w.done;
+            if (w.done && w.saved < w.target) w.saved = w.target;
+            saveState();
+            renderAll();
+        }
+
+        function deleteWish(id) {
+            state.wishlist = state.wishlist.filter(x => x.id !== id);
+            saveState();
+            renderAll();
+            showToast('ลบออกจาก Wishlist แล้ว', '🗑️');
+        }
+
+        function renderWishlist() {
+            const list = document.getElementById('wishlist-list');
+            if (!state.wishlist.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-6">ยังไม่มีของที่อยากได้ เพิ่มด้านบนได้เลย ✨</div>`;
+                return;
+            }
+            list.innerHTML = state.wishlist.map(w => {
+                const pct = Math.min(100, Math.round((w.saved / w.target) * 100));
+                return `
+                <div class="p-3 rounded-2xl border-2 border-choco-600 ${w.done ? 'bg-mint-100/70' : 'bg-milk-50'} space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-bold text-choco-700 ${w.done ? 'line-through opacity-75' : ''}">${escapeHtml(w.title)}</div>
+                            <div class="text-[11px] text-choco-500">${formatBaht(w.saved)} / ${formatBaht(w.target)} (${pct}%)</div>
+                        </div>
+                        <button type="button" onclick="deleteWish('${w.id}')" class="text-xs px-1.5 py-0.5 rounded-lg hover:bg-strawberry-100" title="ลบ">🗑️</button>
+                    </div>
+                    <div class="w-full h-3 rounded-full bg-white border-2 border-choco-600 overflow-hidden">
+                        <div class="h-full ${w.done ? 'bg-mint-400' : 'bg-strawberry-400'} transition-all" style="width:${pct}%"></div>
+                    </div>
+                    <div class="flex gap-2">
+                        ${!w.done ? `
+                            <button type="button" onclick="addWishMoney('${w.id}', 50)" class="sticker-btn flex-1 py-1.5 text-xs font-bold bg-milk-100 hover:bg-caramel-100">+50</button>
+                            <button type="button" onclick="addWishMoney('${w.id}', 100)" class="sticker-btn flex-1 py-1.5 text-xs font-bold bg-milk-100 hover:bg-caramel-100">+100</button>
+                        ` : ''}
+                        <button type="button" onclick="toggleWishDone('${w.id}')" class="sticker-btn flex-1 py-1.5 text-xs font-bold ${w.done ? 'bg-milk-100' : 'bg-mint-200 hover:bg-mint-300'}">
+                            ${w.done ? '↩️ ย้อนกลับ' : '✅ สำเร็จ'}
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // ==================== QUEUE & CALENDAR ====================
+        function addQueue(e) {
+            e.preventDefault();
+            const title = document.getElementById('queue-title').value.trim();
+            const date = document.getElementById('queue-date').value;
+            const time = document.getElementById('queue-time').value;
+            if (!title || !date) return;
+
+            state.queues.push({ id: uid(), title, date, time, done: false });
+            state.queues.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+            saveState();
+            e.target.reset();
+            document.getElementById('queue-date').value = getTodayStr();
+            document.getElementById('queue-time').value = '10:00';
+            renderAll();
+            showToast('ลงคิวเรียบร้อย!', '🗓️');
+        }
+
+        function toggleQueueDone(id) {
+            const q = state.queues.find(x => x.id === id);
+            if (!q) return;
+            q.done = !q.done;
+            saveState();
+            renderAll();
+        }
+
+        function deleteQueue(id) {
+            state.queues = state.queues.filter(x => x.id !== id);
+            saveState();
+            renderAll();
+            showToast('ลบคิวแล้ว', '🗑️');
+        }
+
+        function changeMonth(delta) {
+            calMonth += delta;
+            if (calMonth < 0) { calMonth = 11; calYear--; }
+            if (calMonth > 11) { calMonth = 0; calYear++; }
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+            const shortMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+            document.getElementById('cal-month-label').textContent = `${months[calMonth]} ${calYear + 543}`;
+
+            const firstDay = new Date(calYear, calMonth, 1).getDay();
+            const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            const todayStr = getTodayStr();
+
+            let html = '';
+            for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayQueues = state.queues.filter(q => q.date === dateStr && !q.done);
+                const hasQueue = dayQueues.length > 0;
+                const isToday = dateStr === todayStr;
+
+                if (hasQueue) {
+                    const tooltipItems = dayQueues.map(q =>
+                        `<div class="truncate">• ${escapeHtml(q.title)} <span class="text-choco-500">(${q.time})</span></div>`
+                    ).join('');
+                    html += `
+                    <div class="relative group flex justify-center">
+                        <button type="button" onclick="openDayQueueModal('${dateStr}', '${d} ${shortMonths[calMonth]} ${calYear + 543}')"
+                            class="w-full h-8 flex flex-col items-center justify-center rounded-xl border ${isToday ? 'border-choco-600 bg-mint-200 font-bold' : 'border-transparent hover:bg-caramel-100'} cursor-pointer transition">
+                            <span class="leading-none">${d}</span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 mt-0.5"></span>
+                        </button>
+                        <div class="hidden group-hover:block absolute bottom-full mb-1.5 left-1/2 -translate-x-1/2 z-30 w-40 p-2 rounded-xl border-2 border-choco-600 bg-milk-50 shadow-[0_3px_0_#4A2E1B] text-[10px] text-left text-choco-700 pointer-events-none">
+                            ${tooltipItems}
+                        </div>
+                    </div>`;
+                } else {
+                    html += `
+                    <button type="button" onclick="openDayQueueModal('${dateStr}', '${d} ${shortMonths[calMonth]} ${calYear + 543}')"
+                        class="w-full h-8 flex items-center justify-center rounded-xl border ${isToday ? 'border-choco-600 bg-mint-200 font-bold' : 'border-transparent hover:bg-milk-200/70'} transition">
+                        ${d}
+                    </button>`;
+                }
+            }
+            document.getElementById('cal-grid').innerHTML = html;
+        }
+
+        function openDayQueueModal(dateStr, label) {
+            const dayQueues = state.queues.filter(q => q.date === dateStr);
+            document.getElementById('day-queue-title').textContent = `📅 คิววันที่ ${label}`;
+            const content = document.getElementById('day-queue-content');
+            if (!dayQueues.length) {
+                content.innerHTML = `<div class="text-center text-xs text-choco-500 py-4">ยังไม่มีคิวในวันนี้ ✨</div>`;
+            } else {
+                content.innerHTML = dayQueues.map(q => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 border-choco-600 ${q.done ? 'bg-milk-200/70 opacity-70' : 'bg-mint-100/70'}">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-choco-700 truncate ${q.done ? 'line-through' : ''}">${escapeHtml(q.title)}</div>
+                            <div class="text-[10px] text-choco-500">⏰ ${q.time} น.</div>
+                        </div>
+                        <span class="text-xs">${q.done ? '✅' : '📌'}</span>
+                    </div>
+                `).join('');
+            }
+            const modal = document.getElementById('day-queue-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDayQueueModal() {
+            const modal = document.getElementById('day-queue-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderQueue() {
+            renderCalendar();
+            const list = document.getElementById('queue-list');
+            if (!state.queues.length) {
+                list.innerHTML = `<div class="text-center text-xs text-choco-500 py-6">ยังไม่มีคิวนัดหมาย เพิ่มด้านบนได้เลย 🗓️</div>`;
+                return;
+            }
+            list.innerHTML = state.queues.map(q => `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl border-2 border-choco-600 ${q.done ? 'bg-milk-200/70 opacity-75' : 'bg-milk-50'}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <input type="checkbox" ${q.done ? 'checked' : ''} onchange="toggleQueueDone('${q.id}')" class="w-4 h-4 accent-[#4A2E1B] shrink-0">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-choco-700 truncate ${q.done ? 'line-through' : ''}">${escapeHtml(q.title)}</div>
+                            <div class="text-[11px] text-choco-500">📅 ${q.date} · ⏰ ${q.time} น.</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="deleteQueue('${q.id}')" class="sticker-btn px-2 py-1 text-xs bg-strawberry-100 hover:bg-strawberry-200 shrink-0" title="ลบ">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        // ==================== BUDGET BAR (MONTH / WEEK / DAY) ====================
+        function getCurrentWeekRange() {
+            const now = new Date();
+            const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+            const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+            const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+            const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return { start: fmt(start), end: fmt(end) };
+        }
+
+        function setBudgetPeriod(period) {
+            if (!['month', 'week', 'day'].includes(period)) return;
+            state.budgetPeriod = period;
+            saveState();
+            toggleBudgetEdit(false);
+            renderDashboard();
+        }
+
+        function getActiveBudgetKey(period) {
+            if (period === 'week') return 'weeklyBudget';
+            if (period === 'day') return 'dailyBudget';
+            return 'monthlyBudget';
+        }
+
+        function getPeriodExpense(period) {
+            if (period === 'day') {
+                const today = getTodayStr();
+                return state.transactions
+                    .filter(t => t.type === 'expense' && t.date === today)
+                    .reduce((s, t) => s + t.amount, 0);
+            }
+            if (period === 'week') {
+                const { start, end } = getCurrentWeekRange();
+                return state.transactions
+                    .filter(t => t.type === 'expense' && t.date >= start && t.date <= end)
+                    .reduce((s, t) => s + t.amount, 0);
+            }
+            const filtered = getFilteredTransactions();
+            return filtered
+                .filter(t => t.type === 'expense')
+                .reduce((s, t) => s + (t.isSpread ? t.amount / t.months : t.amount), 0);
+        }
+
+        function toggleBudgetEdit(forceState) {
+            const form = document.getElementById('budget-edit-form');
+            const willShow = typeof forceState === 'boolean' ? forceState : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !willShow);
+            if (willShow) {
+                ensureBudgetDefaults(state);
+                const period = state.budgetPeriod || 'month';
+                const input = document.getElementById('budget-input');
+                const targetVal = state[getActiveBudgetKey(period)];
+                input.value = targetVal;
+                input.placeholder = period === 'day' ? 'เช่น 300' : (period === 'week' ? 'เช่น 2000' : 'เช่น 8000');
+                input.focus();
+            }
+        }
+
+        function saveBudget(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('budget-input').value);
+            if (isNaN(val) || val <= 0) return;
+            ensureBudgetDefaults(state);
+            const period = state.budgetPeriod || 'month';
+            const labelMap = { month: 'เดือนนี้', week: 'สัปดาห์นี้', day: 'วันนี้' };
+            state[getActiveBudgetKey(period)] = Math.round(val);
+            saveState();
+            toggleBudgetEdit(false);
+            renderDashboard();
+            showToast(`ตั้งงบ${labelMap[period]} ${formatBaht(Math.round(val))} แล้ว!`, '🎯');
+        }
+
+        function renderBudgetBar() {
+            ensureBudgetDefaults(state);
+            const period = state.budgetPeriod || 'month';
+            const titleMap = { month: 'งบประมาณเดือนนี้', week: 'งบประมาณสัปดาห์นี้', day: 'งบประมาณวันนี้' };
+            document.getElementById('budget-card-title').textContent = titleMap[period];
+
+            ['month', 'week', 'day'].forEach(p => {
+                const btn = document.getElementById(`budget-tab-${p}`);
+                if (!btn) return;
+                const active = p === period;
+                btn.classList.toggle('bg-mint-300', active);
+                btn.classList.toggle('text-choco-700', active);
+                btn.classList.toggle('bg-milk-50', !active);
+                btn.classList.toggle('text-choco-600', !active);
+            });
+
+            const budget = state[getActiveBudgetKey(period)];
+            const spent = getPeriodExpense(period);
+            const usedPct = Math.round((spent / budget) * 100);
+            const fillPct = Math.min(100, Math.max(0, usedPct));
+            const remaining = budget - spent;
+
+            document.getElementById('budget-spent-text').textContent = formatBaht(spent);
+            document.getElementById('budget-total-text').textContent = formatBaht(budget);
+            document.getElementById('budget-pct-badge').textContent = `${usedPct}%`;
+
+            const fillEl = document.getElementById('budget-progress-fill');
+            const badgeEl = document.getElementById('budget-pct-badge');
+            const statusEl = document.getElementById('budget-status-label');
+            const remainEl = document.getElementById('budget-remaining-text');
+
+            fillEl.style.width = `${fillPct}%`;
+
+            if (usedPct >= 100) {
+                fillEl.className = 'h-full rounded-full bg-rose-400 transition-all duration-300';
+                badgeEl.className = 'px-2 py-0.5 rounded-full border border-choco-600 bg-strawberry-200 text-[10px] font-bold text-choco-700';
+                statusEl.textContent = 'เกินงบแล้วจ้า พักช้อปก่อนนะ 🚨';
+                statusEl.className = 'text-rose-600 truncate';
+            } else if (usedPct >= 70) {
+                fillEl.className = 'h-full rounded-full bg-caramel-400 transition-all duration-300';
+                badgeEl.className = 'px-2 py-0.5 rounded-full border border-choco-600 bg-caramel-200 text-[10px] font-bold text-choco-700';
+                statusEl.textContent = 'ใกล้เต็มงบแล้ว เบาๆ มือนิดนึงน้า ⚠️';
+                statusEl.className = 'text-amber-700 truncate';
+            } else {
+                fillEl.className = 'h-full rounded-full bg-mint-400 transition-all duration-300';
+                badgeEl.className = 'px-2 py-0.5 rounded-full border border-choco-600 bg-mint-100 text-[10px] font-bold text-choco-700';
+                statusEl.textContent = 'ยังชิลอยู่ ใช้ได้สบายๆ ✨';
+                statusEl.className = 'text-emerald-700 truncate';
+            }
+
+            if (remaining >= 0) {
+                remainEl.textContent = `เหลือ ${formatBaht(remaining)}`;
+                remainEl.className = 'text-emerald-700 shrink-0';
+            } else {
+                remainEl.textContent = `เกินงบ ${formatBaht(Math.abs(remaining))}`;
+                remainEl.className = 'text-rose-600 shrink-0';
+            }
+        }
+
+        // ==================== DASHBOARD & RENDER ALL ====================
+        function renderDashboard() {
+            const filtered = getFilteredTransactions();
+            const totalIncome = filtered
+                .filter(t => t.type === 'income')
+                .reduce((s, t) => s + t.amount, 0);
+
+            const monthlyExpense = filtered
+                .filter(t => t.type === 'expense')
+                .reduce((s, t) => s + (t.isSpread ? t.amount / t.months : t.amount), 0);
+
+            document.getElementById('dash-income').textContent = '+' + formatBaht(totalIncome);
+            document.getElementById('dash-expense').textContent = '-' + formatBaht(monthlyExpense);
+            document.getElementById('dash-balance').textContent = formatBaht(totalIncome - monthlyExpense);
+
+            renderBudgetBar();
+
+            // Low-stock spread items alert
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const lowSpread = state.transactions
+                .filter(t => t.type === 'expense' && t.isSpread)
+                .map(item => {
+                    const endDate = new Date(item.date + 'T00:00:00');
+                    endDate.setDate(endDate.getDate() + Math.round(item.months * 30));
+                    const daysLeft = Math.max(0, Math.round((endDate - today) / 86400000));
+                    return { ...item, daysLeft };
+                })
+                .filter(item => item.daysLeft <= 30)
+                .sort((a, b) => a.daysLeft - b.daysLeft);
+
+            const alertWrap = document.getElementById('dash-low-spread-wrap');
+            const alertList = document.getElementById('dash-low-spread-list');
+            if (lowSpread.length) {
+                alertWrap.classList.remove('hidden');
+                alertList.innerHTML = lowSpread.slice(0, 3).map(item => `
+                    <div class="flex items-center justify-between gap-2 p-2 rounded-xl border-2 border-choco-600 bg-milk-50">
+                        <div class="text-xs font-bold text-choco-700 truncate">🧴 ${escapeHtml(item.title)} <span class="text-rose-600">(อีก ${item.daysLeft} วัน)</span></div>
+                        <button type="button" onclick="rebuySpread('${item.id}')" class="sticker-btn px-2 py-0.5 text-[10px] font-bold bg-mint-200 hover:bg-mint-300 shrink-0">🔄 ซื้อซ้ำ</button>
+                    </div>
+                `).join('');
+            } else {
+                alertWrap.classList.add('hidden');
+            }
+
+            const activeWishes = state.wishlist.filter(w => !w.done).length;
+            const activeQueues = state.queues.filter(q => !q.done);
+            document.getElementById('dash-wish-count').textContent = `${activeWishes} รายการที่กำลังออม`;
+            document.getElementById('dash-queue-count').textContent = `${activeQueues.length} คิวที่รออยู่`;
+
+            const upcomingEl = document.getElementById('dash-upcoming-queues');
+            if (!activeQueues.length) {
+                upcomingEl.innerHTML = `<div class="text-xs text-choco-500 text-center py-3">ยังไม่มีคิวที่กำลังจะมาถึง 🎉</div>`;
+            } else {
+                upcomingEl.innerHTML = activeQueues.slice(0, 3).map(q => `
+                    <div class="flex items-center justify-between p-2.5 rounded-2xl border-2 border-choco-600 bg-milk-50">
+                        <div class="text-sm font-bold text-choco-700 truncate">${escapeHtml(q.title)}</div>
+                        <div class="text-[11px] font-bold text-choco-500 shrink-0">${q.date} · ${q.time}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function renderAll() {
+            const label = getSelectedMonthLabel();
+            document.querySelectorAll('.fin-month-label').forEach(el => el.textContent = label);
+            renderDashboard();
+            renderTransactions();
+            renderSpreadItems();
+            renderWishlist();
+            renderQueue();
+        }
+
+        // Auto-login if session exists
+        window.addEventListener('DOMContentLoaded', async () => {
+            const savedUser = localStorage.getItem(SESSION_KEY);
+            if (savedUser && savedUser !== DEMO_USER) {
+                loginAs(savedUser);
+                try {
+                    if (db) {
+                        const docSnap = await db.collection('users').doc(savedUser).get();
+                        if (docSnap.exists && docSnap.data().state) {
+                            state = docSnap.data().state;
+                            if (!state.profile) state.profile = { nickname: savedUser, avatar: '', birthday: '' };
+                            ensureBudgetDefaults(state);
+                            localStorage.setItem(getDataKey(savedUser), JSON.stringify(state));
+                            renderHeaderProfile();
+                            renderAll();
+                        }
+                    }
+                } catch (err) {
+                    console.error('Auto-sync error:', err);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
